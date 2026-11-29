@@ -56,15 +56,15 @@
         <qits.db-core.version>2026.1107.191249</qits.db-core.version>
         <qits.arch-rules.version>2026.1113.14706</qits.arch-rules.version>
         <!-- Machine identity: the rollout gate every sibling shares. -->
-        <qits.auth-core.version>2026.1127.195930</qits.auth-core.version>
+        <qits.auth-core.version>2026.1129.90331</qits.auth-core.version>
         <!-- Caller stamping on inbound and outbound HTTP. -->
-        <qits.http-core.version>2026.1127.195930</qits.http-core.version>
+        <qits.http-core.version>2026.1129.90331</qits.http-core.version>
         <!-- OTLP export to qits-observability through the edge, with the `qits` client's bearer. -->
         <qits.telemetry-core.version>2026.1106.507</qits.telemetry-core.version>
         <!-- The platform CA's anchor bundle (qits-2636): TrustAnchors.envEntry() gives the PEM for
              QITS_TRUST_ANCHORS on an agent's container, polled with the `qits` client's bearer like
              qits-telemetry-core. First adoption (qits-2632): no maintenance bump adds it. -->
-        <qits.trust-core.version>2026.1127.195930</qits.trust-core.version>
+        <qits.trust-core.version>2026.1129.90331</qits.trust-core.version>
         <!-- The event bus client: ProjectAgentChanged is published through it. qits-eventstream-
              contracts, its pact kit, always rides the same version. -->
         <qits.eventstream.version>2026.1127.202344</qits.eventstream.version>
