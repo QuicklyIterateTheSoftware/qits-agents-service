@@ -75,7 +75,7 @@
              documentation under service/target/userstories/, which the java-service release recipe
              publishes as @userflows/qits-agents. -->
         <qits.userflows.version>2026.1106.205</qits.userflows.version>
-        <qits.service-mock.version>2026.1130.203044</qits.service-mock.version>
+        <qits.service-mock.version>2026.1130.221817</qits.service-mock.version>
         <!-- The consumer pacts against qits-idp-service and qits-projects-service (test scope): the
              shared golden-master reader and what each provider answers in each provider state. -->
         <qits.pact-consumer.version>2026.1106.507</qits.pact-consumer.version>
