@@ -1,6 +1,7 @@
 package eu.wohlben.qits.agents.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,6 +62,9 @@ class AgentLeasesTest {
     assertEquals("agent-" + DEVELOPER, lease.workKey());
     assertEquals("qits_tok_contract-developer", create.spec().env().get("QITS_TOKEN"));
     ProjectAgent row = fixtures.read(DEVELOPER);
+    // qits-2907: the lease states the agent's project, so its events name the project.
+    assertNotNull(row.projectId);
+    assertEquals(row.projectId, system.projects.get(DEVELOPER));
     assertEquals(leaseId.get(), row.leaseId);
     assertEquals(3, row.generation, "the runtime never moves a generation");
     assertEquals(List.of(), fixtures.turns(DEVELOPER), "nor queues a turn");

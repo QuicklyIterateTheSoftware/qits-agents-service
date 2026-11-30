@@ -90,7 +90,7 @@ class SystemPactTest {
         (url, recorded) -> {
           UUID agentId = UUID.fromString(recorded.body().path("ownerRef").asText());
           LeaseSpec spec = JSON.treeToValue(recorded.body().path("spec"), LeaseSpec.class);
-          Lease lease = client(url, recorded.params().get("authorization")).create(agentId, spec);
+          Lease lease = client(url, recorded.params().get("authorization")).create(agentId, null, spec);
           var answer = SYSTEM.json(QUEUED, CREATE.operationId());
           assertEquals(UUID.fromString(answer.path("id").asText()), lease.id());
           assertEquals(LeaseState.QUEUED, lease.leaseState());
