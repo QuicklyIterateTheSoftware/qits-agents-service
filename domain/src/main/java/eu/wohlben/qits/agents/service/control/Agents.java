@@ -9,6 +9,7 @@ import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
 import eu.wohlben.qits.eventstream.QitsEventBus;
+import eu.wohlben.qits.id.Ids;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -290,7 +291,7 @@ public class Agents {
     Instant now = now();
     if (agent == null) {
       agent = new ProjectAgent();
-      agent.id = UUID.randomUUID();
+      agent.id = Ids.newId();
       agent.projectId = projectId;
       agent.name = declaration.name();
       agent.generation = 1;
@@ -310,7 +311,7 @@ public class Agents {
     agent.generation = agent.generation + 1;
     copy(agent, projectSlug, declaration, hash, now);
     AgentTurn recovery = new AgentTurn();
-    recovery.id = UUID.randomUUID();
+    recovery.id = Ids.newId();
     recovery.agentId = agent.id;
     recovery.generation = agent.generation;
     recovery.kind = TurnKind.RECOVERY;
@@ -405,7 +406,7 @@ public class Agents {
     ProjectAgent.flush();
     ProjectAgentChanged event =
         new ProjectAgentChanged(
-            UUID.randomUUID(),
+            Ids.newId(),
             agent.projectId,
             agent.projectSlug,
             agent.name,

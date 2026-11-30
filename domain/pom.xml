@@ -48,6 +48,12 @@
             <artifactId>qits-db-core</artifactId>
         </dependency>
         <dependency>
+            <!-- Ids.newId(): mints every row id in Agents, Assignments and ClaimClosures
+                 (qits-2910). -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-id-core</artifactId>
+        </dependency>
+        <dependency>
             <!-- QitsEventBus, which Agents publishes ProjectAgentChanged through in the same
                  transaction as the row, and @Uncaused for the entities. -->
             <groupId>${project.groupId}</groupId>

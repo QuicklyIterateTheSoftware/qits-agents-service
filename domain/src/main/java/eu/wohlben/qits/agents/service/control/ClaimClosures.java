@@ -5,6 +5,7 @@ import eu.wohlben.qits.agents.service.entity.DesiredState;
 import eu.wohlben.qits.agents.service.entity.EvalTransition;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.events.EntityTransitioned;
+import eu.wohlben.qits.id.Ids;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
@@ -176,7 +177,7 @@ public class ClaimClosures {
       return List.of();
     }
     AgentClaim claim = new AgentClaim();
-    claim.id = UUID.randomUUID();
+    claim.id = Ids.newId();
     claim.agentId = last.agentId;
     claim.entityId = entityId;
     claim.qualifiedId = last.qualifiedId;

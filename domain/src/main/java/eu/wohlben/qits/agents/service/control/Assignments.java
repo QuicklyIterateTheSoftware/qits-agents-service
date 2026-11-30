@@ -163,7 +163,8 @@ public class Assignments {
             ? event.qualifiedId()
             : agent.projectSlug + "-" + event.number();
     AgentClaim claim = new AgentClaim();
-    claim.id = UUID.randomUUID();
+    // Fully qualified: this class's own nested Ids helper shadows an import of the same name.
+    claim.id = eu.wohlben.qits.id.Ids.newId();
     claim.agentId = agent.id;
     claim.entityId = entityId;
     claim.qualifiedId = qualifiedId;
@@ -223,7 +224,8 @@ public class Assignments {
         return;
       }
       AgentTurn turn = new AgentTurn();
-      turn.id = UUID.randomUUID();
+      // Fully qualified: this class's own nested Ids helper shadows an import of the same name.
+      turn.id = eu.wohlben.qits.id.Ids.newId();
       turn.agentId = agent.id;
       turn.generation = agent.generation;
       turn.kind = kind;

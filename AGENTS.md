@@ -36,6 +36,9 @@ qits-maintenance's bumps — never by hand.
 
 ## Conventions
 
+- New ids are UUIDv7: mint them with `eu.wohlben.qits.id.Ids.newId()`; a SQL backfill that mints
+  ids uses `uuidv7()`. `UUID.randomUUID()` only for secrets, nonces or kept prefixes, under
+  `@RandomUuid` (qits-2910).
 - **Agent rows are read and written through `control/Agents`**, and `ProjectAgentChanged` is
   published from its one private `changed` method, inside the write transaction, after the flush.
   No payload field may be called `name` (it is `QitsEvent.name()`): the agent's is `agentName`.
