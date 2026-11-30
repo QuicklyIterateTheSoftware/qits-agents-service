@@ -67,7 +67,7 @@
         <qits.trust-core.version>2026.1129.90331</qits.trust-core.version>
         <!-- The event bus client: ProjectAgentChanged is published through it. qits-eventstream-
              contracts, its pact kit, always rides the same version. -->
-        <qits.eventstream.version>2026.1129.110210</qits.eventstream.version>
+        <qits.eventstream.version>2026.1129.220107</qits.eventstream.version>
         <!-- The user-story framework and the recording service mocks (test scope): the userflow
              catalogue (stories/**IT) boots the PACKAGED service against idp.MockIdp and emits its
              documentation under service/target/userstories/, which the java-service release recipe
