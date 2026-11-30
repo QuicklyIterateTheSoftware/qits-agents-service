@@ -82,10 +82,13 @@ public class SystemLeasesClient {
     }
   }
 
-  /** {@code POST /system/api/leases}: the agent's lease, QUEUED (or further). */
-  public Lease create(UUID agentId, LeaseSpec spec) {
+  /**
+   * {@code POST /system/api/leases}: the agent's lease, QUEUED (or further), stating the agent's
+   * project ({@code projectId}, null for none) so the lease's events name it (qits-2907).
+   */
+  public Lease create(UUID agentId, UUID projectId, LeaseSpec spec) {
     LeaseRequest request =
-        new LeaseRequest(SLOT_TYPE, agentId.toString(), workKey(agentId), 0, spec);
+        new LeaseRequest(SLOT_TYPE, agentId.toString(), projectId, workKey(agentId), 0, spec);
     return call(
         () -> api.createLease(authorization(), request),
         "ask for an AGENT lease for agent " + agentId);

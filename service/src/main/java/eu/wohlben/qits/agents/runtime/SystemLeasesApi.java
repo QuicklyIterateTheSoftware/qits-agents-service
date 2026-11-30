@@ -68,9 +68,20 @@ public interface SystemLeasesApi {
       @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
       @PathParam("leaseId") UUID leaseId);
 
-  /** {@code POST /leases}'s body. No {@code projectId}: the owner ref names the agent. */
+  /**
+   * {@code POST /leases}'s body. The owner ref names the agent; {@code projectId} names the agent's
+   * project, which qits-system records on the lease and its {@code TargetLeaseChanged} names by slug
+   * (qits-2907). Null leaves it out of the body, so a request that names no project is the shape it
+   * was before the field.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   record LeaseRequest(
-      String slotType, String ownerRef, String workKey, int priority, LeaseSpec spec) {}
+      String slotType,
+      String ownerRef,
+      UUID projectId,
+      String workKey,
+      int priority,
+      LeaseSpec spec) {}
 
   /** {@code PUT /leases/{id}/spec}'s body. */
   record SpecRequest(LeaseSpec spec) {}

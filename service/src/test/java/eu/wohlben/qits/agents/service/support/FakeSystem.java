@@ -28,6 +28,9 @@ public class FakeSystem extends SystemLeasesClient {
 
   public final List<Call> calls = Collections.synchronizedList(new ArrayList<>());
 
+  /** The project each create stated, by agent (qits-2907); an agent asked for with none is absent. */
+  public final Map<UUID, UUID> projects = Collections.synchronizedMap(new LinkedHashMap<>());
+
   /** A lease qits-system holds for {@code agentId}, in {@code state}, running a spec of this hash. */
   public UUID hold(UUID agentId, String state, String specHash) {
     return hold(agentId, state, specHash, null);
@@ -61,8 +64,11 @@ public class FakeSystem extends SystemLeasesClient {
   }
 
   @Override
-  public Lease create(UUID agentId, LeaseSpec spec) {
+  public Lease create(UUID agentId, UUID projectId, LeaseSpec spec) {
     calls.add(new Call("create", null, agentId, spec));
+    if (projectId != null) {
+      projects.put(agentId, projectId);
+    }
     // A live lease already holding the agent's work key: qits-system refuses a second one.
     if (leases.values().stream()
             .anyMatch(l -> l.ownerRef().equals(agentId.toString()) && l.leaseState().live())) {

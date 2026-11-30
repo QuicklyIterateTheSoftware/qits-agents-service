@@ -78,7 +78,7 @@ public class AgentLeases {
     }
     Lease lease;
     try {
-      lease = system.create(agent.id, spec);
+      lease = system.create(agent.id, agent.projectId, spec);
     } catch (LeaseRefused refused) {
       if (SystemLeasesClient.LEASE_EXISTS.equals(refused.code())) {
         return adopt(agent, pem);

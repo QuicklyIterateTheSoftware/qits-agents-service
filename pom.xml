@@ -75,15 +75,15 @@
              documentation under service/target/userstories/, which the java-service release recipe
              publishes as @userflows/qits-agents. -->
         <qits.userflows.version>2026.1106.205</qits.userflows.version>
-        <qits.service-mock.version>2026.1106.507</qits.service-mock.version>
+        <qits.service-mock.version>2026.1130.203044</qits.service-mock.version>
         <!-- The consumer pacts against qits-idp-service and qits-projects-service (test scope): the
              shared golden-master reader and what each provider answers in each provider state. -->
         <qits.pact-consumer.version>2026.1106.507</qits.pact-consumer.version>
         <qits.idp-golden-masters.version>2026.1127.193523</qits.idp-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1128.215603</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1130.200048</qits.projects-golden-masters.version>
         <!-- qits-system's lease doors, as the AGENT tenant asks them (runtime/SystemLeasesClient,
              qits-2519): the states `a queued agent lease` and `a running agent lease`. -->
-        <qits.system-golden-masters.version>2026.1126.221822</qits.system-golden-masters.version>
+        <qits.system-golden-masters.version>2026.1130.192200</qits.system-golden-masters.version>
         <!-- The agent image pin (qits-2519): AgentImage.VERSION is the `qits/agent` tag that
              runtime/AgentSpecs puts in every AGENT lease. ONE PROPERTY REFERENCE, so qits-
              maintenance's bump train can move it; pinned here by hand once (a first adoption gets no
