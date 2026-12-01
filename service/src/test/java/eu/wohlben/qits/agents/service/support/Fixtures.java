@@ -132,6 +132,13 @@ public class Fixtures {
     agent.reportedAt = Instant.parse("2026-11-20T09:00:00Z");
   }
 
+  /** The plugins the agent's declaration says it runs without. */
+  @Transactional
+  public void disablePlugins(UUID agentId, String... plugins) {
+    ProjectAgent agent = ProjectAgent.findById(agentId);
+    agent.disabledPlugins = plugins;
+  }
+
   @Transactional
   public void retire(UUID agentId) {
     ProjectAgent agent = ProjectAgent.findById(agentId);

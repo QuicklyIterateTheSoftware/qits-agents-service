@@ -432,6 +432,7 @@ public class Agents {
     agent.recoveryPrompt = declaration.recoveryPrompt();
     agent.model = declaration.model().orElse(null);
     agent.effort = declaration.effort().orElse(null);
+    agent.disabledPlugins = declaration.disabledPlugins().stream().sorted().toArray(String[]::new);
     agent.declarationHash = hash;
     agent.desiredState = DesiredState.RUNNING;
     agent.updatedAt = now;

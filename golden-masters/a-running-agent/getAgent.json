@@ -14,5 +14,6 @@
   "brief": "You are the developer of the qits project.",
   "recoveryPrompt": "You were restarted; read your claims and carry on.",
   "model": null,
-  "effort": null
+  "effort": null,
+  "disabledPlugins": []
 }

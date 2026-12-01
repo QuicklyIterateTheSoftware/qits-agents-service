@@ -10,6 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * One declared agent of a project's roster ({@code agent}): what its declaration says, which
@@ -56,6 +58,14 @@ public class ProjectAgent extends PanacheEntityBase {
 
   @Column(length = 32)
   public String effort;
+
+  /**
+   * The Claude Code plugins the declaration says the agent runs without (qits-2967), sorted; empty
+   * when it names none. Served on {@code launch}.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "disabled_plugins", nullable = false, columnDefinition = "text[]")
+  public String[] disabledPlugins = new String[0];
 
   @Column(name = "declaration_hash", nullable = false, columnDefinition = "char(64)")
   public String declarationHash;

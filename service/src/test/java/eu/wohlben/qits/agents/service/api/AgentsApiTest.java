@@ -163,7 +163,14 @@ class AgentsApiTest {
         .body("generation", equalTo(2))
         .body("sessionId", equalTo("session-1"))
         .body("token", equalTo("qits_tok_contract-developer"))
-        .body("tokenSubject", equalTo("tok-project-agent-qits-developer"));
+        .body("tokenSubject", equalTo("tok-project-agent-qits-developer"))
+        .body("disabledPlugins", hasSize(0));
+    fixtures.disablePlugins(DEVELOPER, "jdtls-lsp@claude-plugins-official");
+    as(self)
+        .get(DEV + "/launch")
+        .then()
+        .statusCode(200)
+        .body("disabledPlugins", equalTo(List.of("jdtls-lsp@claude-plugins-official")));
     fixtures.retire(DEVELOPER);
     as(operator).get(DEV + "/launch").then().statusCode(409);
   }

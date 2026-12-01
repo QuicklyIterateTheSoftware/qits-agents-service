@@ -66,7 +66,8 @@ public final class AgentsWire {
       String brief,
       String recoveryPrompt,
       String model,
-      String effort) {
+      String effort,
+      List<String> disabledPlugins) {
 
     static AgentDto of(ProjectAgent agent, long openClaims) {
       return new AgentDto(
@@ -85,7 +86,8 @@ public final class AgentsWire {
           agent.brief,
           agent.recoveryPrompt,
           agent.model,
-          agent.effort);
+          agent.effort,
+          plugins(agent));
     }
   }
 
@@ -129,8 +131,9 @@ public final class AgentsWire {
   }
 
   /**
-   * What the runtime starts an agent with: its declaration's brief and model, the generation to
-   * run, the session to resume, and the credential — the one answer that carries the token.
+   * What the runtime starts an agent with: its declaration's brief, model and the plugins it runs
+   * without, the generation to run, the session to resume, and the credential — the one answer that
+   * carries the token.
    */
   public record LaunchDto(
       String project,
@@ -142,7 +145,8 @@ public final class AgentsWire {
       String effort,
       String sessionId,
       String token,
-      String tokenSubject) {
+      String tokenSubject,
+      List<String> disabledPlugins) {
 
     static LaunchDto of(ProjectAgent agent) {
       return new LaunchDto(
@@ -155,8 +159,14 @@ public final class AgentsWire {
           agent.effort,
           agent.sessionId,
           agent.tokenValue,
-          agent.tokenSubject);
+          agent.tokenSubject,
+          plugins(agent));
     }
+  }
+
+  /** The agent's disabled plugins as a list, never null. */
+  private static List<String> plugins(ProjectAgent agent) {
+    return agent.disabledPlugins == null ? List.of() : List.of(agent.disabledPlugins);
   }
 
   /**
