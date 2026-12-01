@@ -42,6 +42,10 @@ components:
           type: string
         effort:
           type: string
+        disabledPlugins:
+          type: array
+          items:
+            type: string
     AgentSummaryDto:
       type: object
       properties:
@@ -185,6 +189,10 @@ components:
           type: string
         tokenSubject:
           type: string
+        disabledPlugins:
+          type: array
+          items:
+            type: string
     MeDto:
       type: object
       properties:

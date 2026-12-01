@@ -13,6 +13,7 @@ erDiagram
     string declaration_hash "not null"
     text description "not null"
     enum desired_state "not null"
+    array disabled_plugins "not null"
     string effort "length 32"
     int generation "not null"
     uuid lease_id

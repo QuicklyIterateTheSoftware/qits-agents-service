@@ -95,6 +95,29 @@ class RosterReconcileTest {
   }
 
   @Test
+  void disabledPluginsAreStoredSortedAndMoveTheGeneration() {
+    reconcile.reconcile(List.of(qits(DEVELOPER)));
+    assertEquals(0, row("developer").disabledPlugins.length, "none declared, none stored");
+
+    AgentDeclaration withoutLsp =
+        Agent.builder()
+            .description("Develops qits work items.")
+            .brief("You develop.")
+            .recoveryPrompt("You were restarted.")
+            .disabledPlugins(
+                "typescript-lsp@claude-plugins-official", "jdtls-lsp@claude-plugins-official")
+            .build();
+    reconcile.reconcile(List.of(qits(withoutLsp)));
+
+    ProjectAgent developer = row("developer");
+    assertEquals(2, developer.generation);
+    assertEquals(AgentRosterDocument.hash(withoutLsp), developer.declarationHash);
+    assertEquals(
+        List.of("jdtls-lsp@claude-plugins-official", "typescript-lsp@claude-plugins-official"),
+        List.of(developer.disabledPlugins));
+  }
+
+  @Test
   void firstSightInsertsGenerationOneWithATokenAndNoTurn() {
     RosterReconcile.Outcome outcome = reconcile.reconcile(List.of(qits(DEVELOPER, REVIEWER)));
 
