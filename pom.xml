@@ -49,7 +49,7 @@
         <!-- The agent contract (AgentRosters, AgentRosterDocument) and the qits project's own roster,
              which the reconcile loads by ServiceLoader. The roster is a compile-scope dependency: a
              roster release is a release of this service (the restart of an agent rides it). -->
-        <qits.agents-contract.version>2026.1122.201825</qits.agents-contract.version>
+        <qits.agents-contract.version>2026.1201.120515</qits.agents-contract.version>
         <qits.agents-roster.version>2026.1125.231834</qits.agents-roster.version>
         <!-- The datasource resilience pair (PatientPgDriver/DbRetry, and the rule that checks the
              block). They move together: the rule names the driver as a string. -->
@@ -69,7 +69,7 @@
         <qits.trust-core.version>2026.1129.90331</qits.trust-core.version>
         <!-- The event bus client: ProjectAgentChanged is published through it. qits-eventstream-
              contracts, its pact kit, always rides the same version. -->
-        <qits.eventstream.version>2026.1129.220107</qits.eventstream.version>
+        <qits.eventstream.version>2026.1201.111110</qits.eventstream.version>
         <!-- The user-story framework and the recording service mocks (test scope): the userflow
              catalogue (stories/**IT) boots the PACKAGED service against idp.MockIdp and emits its
              documentation under service/target/userstories/, which the java-service release recipe
