@@ -99,10 +99,17 @@ public class Fixtures {
   /** A RUNNING agent of {@link #PROJECT}, holding a token, inserted directly (no event). */
   @Transactional
   public ProjectAgent agent(UUID id, String name, int generation) {
+    return agent(id, PROJECT_ID, PROJECT, name, generation);
+  }
+
+  /** A RUNNING agent of another project, holding a token, inserted directly (no event). */
+  @Transactional
+  public ProjectAgent agent(
+      UUID id, UUID projectId, String projectSlug, String name, int generation) {
     ProjectAgent agent = new ProjectAgent();
     agent.id = id;
-    agent.projectId = PROJECT_ID;
-    agent.projectSlug = PROJECT;
+    agent.projectId = projectId;
+    agent.projectSlug = projectSlug;
     agent.name = name;
     agent.description = "Develops qits work items end to end.";
     agent.brief = "You are the " + name + " of the qits project.";
@@ -113,8 +120,9 @@ public class Fixtures {
     agent.generation = generation;
     agent.desiredState = DesiredState.RUNNING;
     agent.reportedState = ReportedState.UNKNOWN;
-    agent.tokenId = UUID.nameUUIDFromBytes(("token-" + name).getBytes());
-    agent.tokenSubject = subject(PROJECT, name);
+    String token = PROJECT.equals(projectSlug) ? name : projectSlug + "-" + name;
+    agent.tokenId = UUID.nameUUIDFromBytes(("token-" + token).getBytes());
+    agent.tokenSubject = subject(projectSlug, name);
     agent.tokenValue = "qits_tok_contract-" + name;
     agent.createdAt = Instant.parse("2026-11-20T08:00:00Z");
     agent.updatedAt = Instant.parse("2026-11-20T08:00:00Z");

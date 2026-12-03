@@ -21,6 +21,10 @@ import java.util.UUID;
  * @param authorName who the comment is by, for a person to read
  * @param authorAgentOf for an agent's comment, the qualified id of the agent's work item
  * @param changedBy the principal that wrote it — an agent's own token subject for its own comment
+ * @param qualifiedId {@code <project-slug>-<number>} of the item commented on (qits-2952); absent
+ *     from an older producer or when the slug could not be read
+ * @param mentions every {@code @name} in the body, lower case, each once — what addresses an agent
+ *     that does not hold the item (qits-3022)
  */
 @RegisterForReflection
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -37,5 +41,6 @@ public record EntityCommented(
     String authorName,
     String authorAgentOf,
     String changedBy,
+    String qualifiedId,
     List<String> mentions,
     Instant commentedAt) {}

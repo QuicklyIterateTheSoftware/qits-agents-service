@@ -8,7 +8,10 @@ import eu.wohlben.qits.agents.service.events.EntityCommented;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.jboss.logging.Logger;
 
@@ -19,6 +22,13 @@ import org.jboss.logging.Logger;
  * its token subject). The text is qits-projects' {@code CommentTurns.text} format with the claim's
  * qualified id: {@code (<who> just commented on <qualifiedId>)}, where {@code who} is {@code
  * authorAgentOf + "'s agent"} for an agent's comment, else the author's name, else the principal.
+ *
+ * <p><b>A mention reaches an agent anywhere in its project</b> (qits-3022): an {@code @<name>} in
+ * the body ({@code mentions}) of a comment on any item of the agent's project tells the RUNNING
+ * agent of that project with that roster name the same line, naming the item commented on — the
+ * event's {@code qualifiedId}, else {@code <projectSlug>-<number>}. An agent that holds the item's
+ * root already heard of the comment and hears nothing more; {@code @desk} names no roster agent
+ * and stays the desk's (qits-1660).
  *
  * <p>A RETIRED agent's claims stay for the record but hear nothing. A redelivered event queues
  * nothing twice ({@code agent_turn_source_uq}, checked by a read first).
@@ -44,21 +54,62 @@ public class CommentNotices {
       LOG.warnf("EntityCommented %s names no item (%s); nobody to tell", event.eventId(), root);
       return;
     }
+    Set<UUID> told = new HashSet<>();
     List<AgentClaim> open = AgentClaim.list("entityId = ?1 and releasedAt is null", rootId);
     for (AgentClaim claim : open) {
       ProjectAgent agent = agents.byId(claim.agentId).orElse(null);
-      if (agent == null || agent.desiredState != DesiredState.RUNNING) {
-        continue;
+      if (tell(agent, event, claim.qualifiedId)) {
+        told.add(agent.id);
       }
-      if (event.changedBy() != null && event.changedBy().equals(agent.tokenSubject)) {
-        continue;
-      }
-      Assignments.Turns.queue(
-          agent,
-          TurnKind.COMMENTED,
-          "(" + who(event) + " just commented on " + claim.qualifiedId + ")",
-          event.eventId());
     }
+    for (ProjectAgent agent : mentioned(event)) {
+      if (!told.contains(agent.id) && tell(agent, event, itemId(event, agent))) {
+        told.add(agent.id);
+      }
+    }
+  }
+
+  /** Queues the line for a RUNNING agent that did not write the comment; whether it did. */
+  private static boolean tell(ProjectAgent agent, EntityCommented event, String qualifiedId) {
+    if (agent == null || agent.desiredState != DesiredState.RUNNING) {
+      return false;
+    }
+    if (event.changedBy() != null && event.changedBy().equals(agent.tokenSubject)) {
+      return false;
+    }
+    Assignments.Turns.queue(
+        agent,
+        TurnKind.COMMENTED,
+        "(" + who(event) + " just commented on " + qualifiedId + ")",
+        event.eventId());
+    return true;
+  }
+
+  /** The agents of the comment's project its body names, in the order it names them. */
+  static List<ProjectAgent> mentioned(EntityCommented event) {
+    if (event.mentions() == null || event.mentions().isEmpty()) {
+      return List.of();
+    }
+    UUID projectId = Assignments.Ids.uuid(event.projectId());
+    if (projectId == null) {
+      return List.of();
+    }
+    List<ProjectAgent> ofProject = ProjectAgent.list("projectId = ?1", projectId);
+    return event.mentions().stream()
+        .flatMap(
+            name ->
+                ofProject.stream()
+                    .filter(a -> a.name != null && a.name.toLowerCase(Locale.ROOT).equals(name)))
+        .distinct()
+        .toList();
+  }
+
+  /** The item commented on, by its qualified id. */
+  static String itemId(EntityCommented event, ProjectAgent agent) {
+    if (present(event.qualifiedId())) {
+      return event.qualifiedId();
+    }
+    return agent.projectSlug + "-" + event.number();
   }
 
   /** Who the comment is by, as a person reads it. */

@@ -111,6 +111,18 @@ class ClaimsAndTurnsFromEventsTest {
 
   static EventFrame commented(
       UUID eventId, String author, String authorName, String authorAgentOf, String changedBy) {
+    return commented(eventId, author, authorName, authorAgentOf, changedBy, List.of(), null);
+  }
+
+  /** A comment on the task {@code qits-2579} under the epic, naming {@code mentions}. */
+  static EventFrame commented(
+      UUID eventId,
+      String author,
+      String authorName,
+      String authorAgentOf,
+      String changedBy,
+      List<String> mentions,
+      String qualifiedId) {
     Map<String, Object> p = new LinkedHashMap<>();
     p.put("eventId", eventId.toString());
     p.put("commentId", UUID.randomUUID().toString());
@@ -124,7 +136,10 @@ class ClaimsAndTurnsFromEventsTest {
     p.put("authorName", authorName);
     p.put("authorAgentOf", authorAgentOf);
     p.put("changedBy", changedBy);
-    p.put("mentions", List.of());
+    if (qualifiedId != null) {
+      p.put("qualifiedId", qualifiedId);
+    }
+    p.put("mentions", mentions);
     p.put("commentedAt", AT.plusSeconds(60).toString());
     p.put("aFieldFromTheFuture", 7);
     return frame(eventId, "EntityCommented", p);
@@ -658,5 +673,70 @@ class ClaimsAndTurnsFromEventsTest {
     comments.onFrame(commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub"));
 
     assertEquals(List.of(), turns(DEVELOPER));
+  }
+
+  // --- @<agent> mentions (qits-3022) -----------------------------------------------------------
+
+  @Test
+  void aMentionOnAnUnheldItemQueuesCommentedNamingTheItem() {
+    UUID event = UUID.randomUUID();
+    comments.onFrame(
+        commented(event, "desk-sub", "desk", null, "desk-sub", List.of("developer"), "qits-2579"));
+    comments.onFrame(
+        commented(event, "desk-sub", "desk", null, "desk-sub", List.of("developer"), "qits-2579"));
+
+    List<AgentTurn> turns = turns(DEVELOPER);
+    assertEquals(1, turns.size(), "once, redelivered or not");
+    assertEquals(TurnKind.COMMENTED, turns.get(0).kind);
+    assertEquals("(desk just commented on qits-2579)", turns.get(0).text);
+    assertEquals(event, turns.get(0).sourceEventId);
+    assertEquals(List.of(), turns(REVIEWER), "the reviewer is not named");
+  }
+
+  @Test
+  void aMentionFromAnOlderProducerNamesTheItemBySlugAndNumber() {
+    comments.onFrame(
+        commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub",
+            List.of("reviewer"), null));
+
+    assertEquals(
+        List.of("(Ben just commented on qits-2579)"),
+        turns(REVIEWER).stream().map(t -> t.text).toList());
+  }
+
+  @Test
+  void aHolderThatIsAlsoMentionedHearsOnce() {
+    assignments.onFrame(
+        assigned(UUID.randomUUID(), "developer", null, DEVELOPER_SUBJECT, "developer"));
+    comments.onFrame(
+        commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub",
+            List.of("developer", "reviewer"), "qits-2579"));
+
+    assertEquals(
+        List.of("(Ben just commented on qits-2518)"),
+        turns(DEVELOPER).stream().map(t -> t.text).toList(),
+        "the held item's line, not a second one for the mention");
+    assertEquals(
+        List.of("(Ben just commented on qits-2579)"),
+        turns(REVIEWER).stream().map(t -> t.text).toList());
+  }
+
+  @Test
+  void aMentionQueuesNothingForTheAuthorOtherProjectsRetiredAgentsOrTheDesk() {
+    UUID elsewhere = UUID.fromString("d0000000-0000-4000-8000-000000000009");
+    fixtures.agent(
+        elsewhere, UUID.fromString("6f1c2d3e-4a5b-4c6d-8e7f-000000000001"), "other", "developer",
+        1);
+    fixtures.retire(REVIEWER);
+    comments.onFrame(
+        commented(UUID.randomUUID(), DEVELOPER.toString(), "developer", "qits-2518",
+            DEVELOPER_SUBJECT, List.of("developer", "reviewer", "desk"), "qits-2579"));
+    comments.onFrame(
+        commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub",
+            List.of("reviewer", "desk", "nobody"), "qits-2579"));
+
+    assertEquals(List.of(), turns(DEVELOPER), "its own comment");
+    assertEquals(List.of(), turns(REVIEWER), "retired");
+    assertEquals(List.of(), turns(elsewhere), "another project's developer");
   }
 }
