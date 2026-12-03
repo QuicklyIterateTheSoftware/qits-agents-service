@@ -44,6 +44,7 @@ class ClaimsAndTurnsFromEventsTest {
   static final UUID EPIC = UUID.fromString("e0000000-0000-4000-8000-000000000001");
   static final UUID TASK = UUID.fromString("e0000000-0000-4000-8000-000000000002");
   static final UUID TICKET = UUID.fromString("e0000000-0000-4000-8000-000000000003");
+  static final UUID NEEDED = UUID.fromString("e0000000-0000-4000-8000-000000000004");
   static final Instant AT = Instant.parse("2026-11-23T10:00:00.123456Z");
   static final String DEVELOPER_SUBJECT = Fixtures.subject(Fixtures.PROJECT, "developer");
 
@@ -52,6 +53,8 @@ class ClaimsAndTurnsFromEventsTest {
   @Inject CommentListener comments;
 
   @Inject ClaimClosureListener closures;
+
+  @Inject BlockListener blocks;
 
   @Inject Agents agents;
 
@@ -143,6 +146,42 @@ class ClaimsAndTurnsFromEventsTest {
     p.put("commentedAt", AT.plusSeconds(60).toString());
     p.put("aFieldFromTheFuture", 7);
     return frame(eventId, "EntityCommented", p);
+  }
+
+  /**
+   * A block or unblock of the ticket {@code qits-2999} ({@link #NEEDED}), as qits-projects publishes
+   * it since qits-3085: {@code neededBy} null and {@code createdBy} null leave the fields out, as an
+   * older producer does.
+   */
+  static EventFrame blockChanged(
+      UUID eventId,
+      boolean blocked,
+      String reason,
+      String changedBy,
+      String changedByName,
+      String createdBy,
+      List<UUID> neededBy) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("eventId", eventId.toString());
+    p.put("entityId", NEEDED.toString());
+    p.put("projectId", Fixtures.PROJECT_ID.toString());
+    p.put("archetype", "TICKET");
+    p.put("number", 2999);
+    p.put("qualifiedId", "qits-2999");
+    p.put("status", "IMPLEMENTING");
+    p.put("blocked", blocked);
+    p.put("reason", reason);
+    p.put("changedBy", changedBy);
+    p.put("changedByName", changedByName);
+    p.put("changedAt", AT.plusSeconds(90).toString());
+    if (createdBy != null) {
+      p.put("createdBy", createdBy);
+    }
+    if (neededBy != null) {
+      p.put("neededBy", neededBy.stream().map(UUID::toString).toList());
+    }
+    p.put("aFieldFromTheFuture", true);
+    return frame(eventId, "EntityBlockChanged", p);
   }
 
   static EventFrame frame(UUID eventId, String name, Map<String, Object> payload) {
@@ -738,5 +777,118 @@ class ClaimsAndTurnsFromEventsTest {
     assertEquals(List.of(), turns(DEVELOPER), "its own comment");
     assertEquals(List.of(), turns(REVIEWER), "retired");
     assertEquals(List.of(), turns(elsewhere), "another project's developer");
+  }
+
+  // --- EntityBlockChanged (qits-3085) ----------------------------------------------------------
+
+  static final String REVIEWER_SUBJECT = Fixtures.subject(Fixtures.PROJECT, "reviewer");
+
+  private void developerHoldsTheEpic() {
+    assignments.onFrame(
+        assigned(UUID.randomUUID(), "developer", null, DEVELOPER_SUBJECT, "developer"));
+  }
+
+  private List<String> texts(UUID agent) {
+    return turns(agent).stream().map(t -> t.text).toList();
+  }
+
+  @Test
+  void aBlockOfAnItemAHeldItemNeedsQueuesBlockNamingBothAndTheReason() {
+    developerHoldsTheEpic();
+    UUID event = UUID.randomUUID();
+    EventFrame frame =
+        blockChanged(event, true, "waiting on the schema", "person-sub", "Ben", "person-sub",
+            List.of(EPIC));
+    blocks.onFrame(frame);
+    blocks.onFrame(frame);
+
+    List<AgentTurn> turns = turns(DEVELOPER).stream().filter(t -> t.kind == TurnKind.BLOCK).toList();
+    assertEquals(1, turns.size(), "once, redelivered or not");
+    assertEquals(
+        "(qits-2999, which qits-2518 needs, was blocked by Ben: waiting on the schema)",
+        turns.get(0).text);
+    assertEquals(event, turns.get(0).sourceEventId);
+    assertEquals(List.of(), turns(REVIEWER), "the reviewer holds nothing that needs it");
+  }
+
+  @Test
+  void anUnblockNamesEveryHeldItemThatNeedsIt() {
+    developerHoldsTheEpic();
+    assignments.onFrame(
+        assigned(UUID.randomUUID(), TICKET, "TICKET", 2600, "developer", null, "person-sub", "Ben"));
+    int before = turns(DEVELOPER).size();
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), false, null, "person-sub", null, null,
+            List.of(EPIC, TICKET)));
+
+    List<String> texts = texts(DEVELOPER);
+    assertEquals(before + 1, texts.size());
+    assertEquals(
+        "(qits-2999, which qits-2518 and qits-2600 need, was unblocked by person-sub)",
+        texts.get(texts.size() - 1),
+        "no reason stated, no name known: the principal and no colon");
+  }
+
+  @Test
+  void anItemTheAgentFiledQueuesWhichYouFiled() {
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), true, "cleared by transition to REFINED", "person-sub",
+            "Ben", REVIEWER_SUBJECT, List.of()));
+
+    assertEquals(
+        List.of("(qits-2999, which you filed, was blocked by Ben: cleared by transition to REFINED)"),
+        texts(REVIEWER));
+  }
+
+  @Test
+  void aFilerWhoseHeldItemNeedsItHearsTheNeedOnce() {
+    developerHoldsTheEpic();
+    int before = turns(DEVELOPER).size();
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), true, "x", "person-sub", "Ben", DEVELOPER_SUBJECT,
+            List.of(EPIC)));
+
+    List<String> texts = texts(DEVELOPER);
+    assertEquals(before + 1, texts.size());
+    assertEquals("(qits-2999, which qits-2518 needs, was blocked by Ben: x)", texts.get(before));
+  }
+
+  @Test
+  void aBlockQueuesNothingForTheChangerTheItemsHolderRetiredOrOtherProjectsAgents() {
+    developerHoldsTheEpic();
+    assignments.onFrame(
+        assigned(UUID.randomUUID(), NEEDED, "TICKET", 2999, "reviewer", null, "person-sub", "Ben"));
+    UUID elsewhere = UUID.fromString("d0000000-0000-4000-8000-000000000009");
+    fixtures.agent(
+        elsewhere, UUID.fromString("6f1c2d3e-4a5b-4c6d-8e7f-000000000001"), "other", "developer",
+        1);
+    int developer = turns(DEVELOPER).size();
+    int reviewer = turns(REVIEWER).size();
+
+    // The developer blocks it itself; the reviewer holds the item and filed it.
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), true, "mine", DEVELOPER_SUBJECT, "developer",
+            REVIEWER_SUBJECT, List.of(EPIC)));
+    // Another project's developer filed it (its subject, this project's event).
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), true, "theirs", "person-sub", "Ben",
+            Fixtures.subject("other", "developer"), List.of()));
+    // An older producer: neither field.
+    blocks.onFrame(blockChanged(UUID.randomUUID(), false, null, "person-sub", "Ben", null, null));
+
+    assertEquals(developer, turns(DEVELOPER).size(), "its own change, or nothing it waits on");
+    assertEquals(reviewer, turns(REVIEWER).size(), "it holds the item: its thread tells it");
+    assertEquals(List.of(), turns(elsewhere), "another project's agent");
+
+    fixtures.retire(DEVELOPER);
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), true, "late", "person-sub", "Ben", null, List.of(EPIC)));
+    assertEquals(developer, turns(DEVELOPER).size(), "retired");
+  }
+
+  @Test
+  void anUnreadableBlockIsSettledUnhandled() {
+    blocks.onFrame(frame(UUID.randomUUID(), "EntityBlockChanged", Map.of("blocked", "maybe")));
+    assertEquals(List.of(), turns(DEVELOPER));
   }
 }

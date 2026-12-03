@@ -17,7 +17,8 @@ qits-maintenance's bumps — never by hand.
 ## Layout
 
 - `domain/` — entities (`entity`), the agent reads and writes, the roster reconcile and the
-  claims and turns from qits-projects' events (`control`: `Assignments`, `CommentNotices`, and
+  claims and turns from qits-projects' events (`control`: `Assignments`, `CommentNotices`,
+  `BlockNotices` (qits-3085: a block or unblock of an item an agent filed or its held work needs), and
   `ClaimClosures`, which closes a claim with its item and gives it back on a reopen, qits-2718), the
   published event and the consumer copies of `EntityAssigned` and `EntityCommented` (`events`).
   Owns the `agents` datasource, persistence unit and the Flyway lineage at `db/agents/migration`
@@ -44,7 +45,7 @@ qits-maintenance's bumps — never by hand.
   No payload field may be called `name` (it is `QitsEvent.name()`): the agent's is `agentName`.
 - **The listeners are thin**: decode with `CanonicalJson.payloadTo`, hand to `control`, WARN and
   return on a payload that will not bind (poison), let a database failure throw (the event stays
-  owed). Their `consumerId`s (`agents-assignments`, `agents-comments`, `agents-claim-closures`) are storage keys: never
+  owed). Their `consumerId`s (`agents-assignments`, `agents-comments`, `agents-claim-closures`, `agents-blocks`) are storage keys: never
   rename them. Every listener is passed to `EventstreamPactTest`, every consumed record is listed in
   `api/ApiWireReflection`. The evaluation ledger's `eval-*` consumptions (qits-2521, `bus/Eval*Listener`
   over `control/EvaluationLedger`) are the exception to "consume from now": they replay from the
@@ -132,6 +133,6 @@ Three things broke only once deployed (qits-2518), each green in `./mvnw verify`
   private peer.
 - **Listener writes in their own transaction.** qits-eventstream calls a durable listener inside
   its claim transaction on the `eventstream` datasource; joining it from the `agents` datasource
-  failed every event. `Assignments` and `CommentNotices` are `REQUIRES_NEW`;
+  failed every event. `Assignments`, `CommentNotices` and `BlockNotices` are `REQUIRES_NEW`;
   `ClaimsAndTurnsFromEventsTest.aListenerCalledInsideTheClaimingTransactionStillWrites` reproduces
   the outer transaction. Any new listener follows the same rule.
