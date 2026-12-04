@@ -10,6 +10,7 @@ import eu.wohlben.qits.agents.service.entity.AgentClaim;
 import eu.wohlben.qits.agents.service.entity.AgentTurn;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.support.Fixtures;
+import eu.wohlben.qits.agents.service.support.ProjectForms;
 import eu.wohlben.qits.agents.service.support.StubCredentials;
 import eu.wohlben.qits.eventstream.control.CanonicalJson;
 import eu.wohlben.qits.eventstream.control.EventFrame;
@@ -884,6 +885,63 @@ class ClaimsAndTurnsFromEventsTest {
     blocks.onFrame(
         blockChanged(UUID.randomUUID(), true, "late", "person-sub", "Ben", null, List.of(EPIC)));
     assertEquals(developer, turns(DEVELOPER).size(), "retired");
+  }
+
+  // --- projectId as the project's UUID or its slug (epic qits-2909, qits-3078) ---------------
+
+  @Test
+  void anAssignmentOpensTheClaimWhetherItNamesTheProjectByUuidOrSlug() {
+    for (String project : ProjectForms.BOTH) {
+      arrange();
+      assignments.onFrame(
+          ProjectForms.naming(
+              assigned(UUID.randomUUID(), "developer", null, "person-sub", "Ben"), project));
+      assertEquals(
+          List.of("qits-2518"), claims(DEVELOPER).stream().map(c -> c.qualifiedId).toList(), project);
+      assertEquals(List.of("(Ben has assigned qits-2518 to you)"), texts(DEVELOPER), project);
+    }
+  }
+
+  @Test
+  void aMentionReachesTheAgentWhetherItNamesTheProjectByUuidOrSlug() {
+    for (String project : ProjectForms.BOTH) {
+      arrange();
+      comments.onFrame(
+          ProjectForms.naming(
+              commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub",
+                  List.of("reviewer"), null),
+              project));
+      assertEquals(List.of("(Ben just commented on qits-2579)"), texts(REVIEWER), project);
+    }
+  }
+
+  @Test
+  void aFilersBlockNoticeReachesItWhetherItNamesTheProjectByUuidOrSlug() {
+    for (String project : ProjectForms.BOTH) {
+      arrange();
+      blocks.onFrame(
+          ProjectForms.naming(
+              blockChanged(UUID.randomUUID(), true, "x", "person-sub", "Ben", REVIEWER_SUBJECT,
+                  List.of()),
+              project));
+      assertEquals(
+          List.of("(qits-2999, which you filed, was blocked by Ben: x)"), texts(REVIEWER), project);
+    }
+  }
+
+  @Test
+  void anotherProjectsSlugReachesNoFilerAndNoMention() {
+    blocks.onFrame(
+        ProjectForms.naming(
+            blockChanged(UUID.randomUUID(), true, "x", "person-sub", "Ben", REVIEWER_SUBJECT,
+                List.of()),
+            "other"));
+    comments.onFrame(
+        ProjectForms.naming(
+            commented(UUID.randomUUID(), "person-sub", "Ben", null, "person-sub",
+                List.of("reviewer"), null),
+            "other"));
+    assertEquals(List.of(), texts(REVIEWER));
   }
 
   @Test

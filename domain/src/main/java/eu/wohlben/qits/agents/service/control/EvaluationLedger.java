@@ -69,6 +69,9 @@ public class EvaluationLedger {
 
   @Inject ProjectDirectory directory;
 
+  /** An event's {@code projectId}, the UUID or the slug, as the project's UUID (qits-3078). */
+  @Inject ProjectIds projects;
+
   /** Project id to slug, as far as the directory was asked; a slug never changes. */
   private final Map<UUID, String> slugs = new ConcurrentHashMap<>();
 
@@ -151,7 +154,7 @@ public class EvaluationLedger {
             + " on conflict (source_event_id) do nothing",
         eventId,
         PROJECT_AGENT,
-        nullable(event.projectId()),
+        nullable(projects.resolve(event.projectId())),
         event.agentName(),
         event.reportedState(),
         at);
@@ -171,7 +174,7 @@ public class EvaluationLedger {
       if (workId == null || !EVALUATED.contains(entity.archetype())) {
         continue;
       }
-      UUID projectId = uuid(entity.projectId());
+      UUID projectId = projects.resolve(entity.projectId());
       item(workId, projectId, qualifiedId(projectId, null, entity.number()), entity.archetype());
       if (entity.status() == null || entity.status().equals(entity.statusBefore())) {
         continue; // reshaped, not moved
@@ -189,11 +192,11 @@ public class EvaluationLedger {
   public void assigned(EntityAssigned event) {
     Instant at = micros(event.assignedAt());
     UUID workId = uuid(event.entityId());
-    UUID projectId = uuid(event.projectId());
-    if (before(at)
-        || workId == null
-        || projectId == null
-        || !EVALUATED.contains(event.archetype())) {
+    if (before(at) || workId == null || !EVALUATED.contains(event.archetype())) {
+      return;
+    }
+    UUID projectId = projects.resolve(event.projectId());
+    if (projectId == null) {
       return;
     }
     List<ProjectAgent> roster = ProjectAgent.list("projectId = ?1", projectId);
@@ -251,7 +254,7 @@ public class EvaluationLedger {
             + "   then excluded.state else eval_request.state end,"
             + " changed_at = greatest(eval_request.changed_at, excluded.changed_at)",
         requestId,
-        nullable(uuid(event.projectId())),
+        nullable(projects.resolve(event.projectId())),
         nullable(event.releaseRequestQualifiedId()),
         nullable(event.repoName()),
         String.join("\n", branches),
@@ -290,7 +293,7 @@ public class EvaluationLedger {
             + "   then excluded.terminal_status else eval_run.terminal_status end,"
             + " terminal_at = greatest(eval_run.terminal_at, excluded.terminal_at)",
         runId,
-        nullable(uuid(event.projectId())),
+        nullable(projects.resolve(event.projectId())),
         nullable(blankToNull(event.releaseRequestId())),
         at,
         nullable(terminal ? at : null),
@@ -326,7 +329,7 @@ public class EvaluationLedger {
             + " on conflict (source_event_id) do nothing",
         eventId,
         WORKSPACE,
-        nullable(uuid(event.projectId())),
+        nullable(projects.resolve(event.projectId())),
         event.agentId(),
         nullable(uuid(event.workId())),
         event.activity(),
@@ -380,7 +383,7 @@ public class EvaluationLedger {
             + " on conflict (source_event_id) do nothing",
         eventId,
         WORKSPACE,
-        nullable(uuid(event.projectId())),
+        nullable(projects.resolve(event.projectId())),
         nullable(uuid(event.workId())),
         event.sessionId(),
         event.model(),

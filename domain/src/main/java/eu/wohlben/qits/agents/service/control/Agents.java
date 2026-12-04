@@ -407,7 +407,7 @@ public class Agents {
     ProjectAgentChanged event =
         new ProjectAgentChanged(
             Ids.newId(),
-            agent.projectId,
+            agent.projectId == null ? null : agent.projectId.toString(),
             agent.projectSlug,
             agent.name,
             agent.generation,

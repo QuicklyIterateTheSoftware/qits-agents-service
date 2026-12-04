@@ -193,7 +193,7 @@ class AgentsApiTest {
     assertEquals(1, changed.size());
     assertEquals("developer", changed.get(0).agentName());
     assertEquals("BUSY", changed.get(0).reportedState());
-    assertEquals(Fixtures.PROJECT_ID, changed.get(0).projectId());
+    assertEquals(Fixtures.PROJECT_ID.toString(), changed.get(0).projectId());
     as(operator).get(DEV).then().statusCode(200).body("reportedDetail", equalTo("working"));
 
     // The same state again, with no detail: recorded, not published, and the stale detail clears.

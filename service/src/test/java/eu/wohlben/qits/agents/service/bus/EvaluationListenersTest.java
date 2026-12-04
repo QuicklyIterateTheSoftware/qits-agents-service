@@ -3,9 +3,11 @@ package eu.wohlben.qits.agents.service.bus;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.wohlben.qits.agents.service.control.Agents;
+import eu.wohlben.qits.agents.service.control.ProjectDirectory;
 import eu.wohlben.qits.agents.service.entity.EvalActivity;
 import eu.wohlben.qits.agents.service.entity.EvalBlock;
 import eu.wohlben.qits.agents.service.entity.EvalExit;
@@ -19,6 +21,8 @@ import eu.wohlben.qits.agents.service.entity.EvalWait;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
 import eu.wohlben.qits.agents.service.support.Fixtures;
+import eu.wohlben.qits.agents.service.support.ProjectForms;
+import eu.wohlben.qits.agents.service.support.StubDirectory;
 import eu.wohlben.qits.eventstream.QitsDurableEventListener;
 import eu.wohlben.qits.eventstream.QitsEvent;
 import eu.wohlben.qits.eventstream.control.CanonicalJson;
@@ -439,6 +443,90 @@ class EvaluationListenersTest {
 
     assertEquals(1, Fixtures.of(events, ProjectAgentChanged.class).size());
     assertEquals(List.of(), rows(EvalActivity.class), "the ledger is written off the bus only");
+  }
+
+  // --- projectId as the project's UUID or its slug (epic qits-2909, qits-3078) ---------------
+
+  static EventFrame busy(Instant at) {
+    return frame(
+        "AgentActivityChanged",
+        at,
+        payload(
+            "agentId", "agent-1",
+            "workId", TICKET.toString(),
+            "projectId", Fixtures.PROJECT_ID.toString(),
+            "activity", "BUSY",
+            "at", at.toString()));
+  }
+
+  static EventFrame used(Instant at) {
+    return frame(
+        "AgentUsageRecorded",
+        at,
+        payload(
+            "agentId", "agent-1",
+            "workId", TICKET.toString(),
+            "projectId", Fixtures.PROJECT_ID.toString(),
+            "sessionId", "session-1",
+            "model", "claude-opus-5-5",
+            "messages", 3,
+            "inputTokens", 10,
+            "outputTokens", 20,
+            "occurredAt", at.toString()));
+  }
+
+  @Test
+  void everyLedgerEventStoresTheProjectsUuidWhetherItNamesItByUuidOrSlug() {
+    for (String project : ProjectForms.BOTH) {
+      arrange();
+      transitions.onFrame(
+          ProjectForms.naming(transitioned("TICKET", "IMPLEMENTING", "READY_FOR_DEV", AT), project));
+      assignments.onFrame(ProjectForms.naming(assigned("developer", AT), project));
+      requests.onFrame(ProjectForms.naming(request("OPEN", AT, List.of("ticket/qits-2565")), project));
+      builds.onFrame(ProjectForms.naming(build("QUEUED", AT), project));
+      activity.onFrame(ProjectForms.naming(busy(AT), project));
+      usage.onFrame(ProjectForms.naming(used(AT), project));
+      projectAgents.onFrame(ProjectForms.naming(projectAgentChanged("BUSY", AT), project));
+
+      EvalItem item = item();
+      assertEquals(Fixtures.PROJECT_ID, item.projectId, project);
+      assertEquals("qits-2565", item.qualifiedId, project);
+      assertEquals(AT, item.agentTakenAt, "EntityAssigned naming " + project + " is the agent's take");
+      assertEquals("developer", item.agentName, project);
+      assertEquals(Fixtures.PROJECT_ID, rows(EvalRequest.class).get(0).projectId, project);
+      assertEquals(Fixtures.PROJECT_ID, rows(EvalRun.class).get(0).projectId, project);
+      List<EvalActivity> states =
+          rows(EvalActivity.class).stream().sorted(Comparator.comparing(a -> a.model)).toList();
+      assertEquals(List.of("PROJECT_AGENT", "WORKSPACE"), states.stream().map(a -> a.model).toList());
+      states.forEach(a -> assertEquals(Fixtures.PROJECT_ID, a.projectId, project + " " + a.model));
+      assertEquals(Fixtures.PROJECT_ID, rows(EvalUsage.class).get(0).projectId, project);
+    }
+  }
+
+  @Test
+  void aSlugNoAgentRowKnowsResolvesThroughQitsProjectsAndIsNeverDropped() {
+    String slug = "elsewhere-" + UUID.randomUUID().toString().substring(0, 8);
+    UUID elsewhere = UUID.randomUUID();
+    StubDirectory directory = Fixtures.directory(new StubDirectory().with(slug, elsewhere));
+    directory.down = true;
+    EventFrame frame = ProjectForms.naming(build("QUEUED", AT), slug);
+
+    assertThrows(
+        ProjectDirectory.Unavailable.class,
+        () -> builds.onFrame(frame),
+        "qits-projects down: the event stays owed, offered again");
+    assertEquals(List.of(), rows(EvalRun.class));
+
+    directory.down = false;
+    builds.onFrame(frame); // offered again
+    assertEquals(elsewhere, rows(EvalRun.class).get(0).projectId);
+  }
+
+  @Test
+  void aSlugNeitherKnowsStoresNoProjectButKeepsTheRow() {
+    Fixtures.directory(new StubDirectory());
+    builds.onFrame(ProjectForms.naming(build("QUEUED", AT), "nobody-knows-me"));
+    assertNull(rows(EvalRun.class).get(0).projectId);
   }
 
   /** As qits-eventstream really calls a listener: inside its claiming transaction (see AGENTS.md). */

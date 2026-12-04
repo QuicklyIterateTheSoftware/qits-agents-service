@@ -86,15 +86,15 @@ public class CommentNotices {
   }
 
   /** The agents of the comment's project its body names, in the order it names them. */
-  static List<ProjectAgent> mentioned(EntityCommented event) {
+  List<ProjectAgent> mentioned(EntityCommented event) {
     if (event.mentions() == null || event.mentions().isEmpty()) {
       return List.of();
     }
-    UUID projectId = Assignments.Ids.uuid(event.projectId());
-    if (projectId == null) {
+    if (event.projectId() == null || event.projectId().isBlank()) {
       return List.of();
     }
-    List<ProjectAgent> ofProject = ProjectAgent.list("projectId = ?1", projectId);
+    // The project's UUID or its slug (qits-3078): its agents by either.
+    List<ProjectAgent> ofProject = agents.ofProject(event.projectId());
     return event.mentions().stream()
         .flatMap(
             name ->

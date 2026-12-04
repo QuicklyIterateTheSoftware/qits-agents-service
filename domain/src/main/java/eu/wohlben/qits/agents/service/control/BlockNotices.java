@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -87,7 +86,7 @@ public class BlockNotices {
     if (filer != null
         && !held.containsKey(filer.id)
         && !holders.contains(filer.id)
-        && Objects.equals(filer.projectId, Assignments.Ids.uuid(event.projectId()))) {
+        && ProjectIds.names(filer, event.projectId())) {
       tell(filer, event, "which you filed");
     }
   }

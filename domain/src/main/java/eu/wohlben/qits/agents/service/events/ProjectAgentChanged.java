@@ -15,11 +15,15 @@ import java.util.UUID;
  * the event's own name on the envelope, which qits-eventstream hides from every payload — a record
  * component called {@code name} would rename the event itself. {@code changedAt} is the moment the
  * row changed; {@code occurredAt} carries the same instant on the envelope, beside {@code eventId}.
+ *
+ * <p>{@code projectId} is a string (qits-3078): the project's UUID as this service publishes it
+ * today, or its slug once publishers name projects by slug (epic qits-2909). A reader resolves it
+ * through {@code control.ProjectIds}.
  */
 @RegisterForReflection
 public record ProjectAgentChanged(
     UUID eventId,
-    UUID projectId,
+    String projectId,
     String projectSlug,
     String agentName,
     int generation,
