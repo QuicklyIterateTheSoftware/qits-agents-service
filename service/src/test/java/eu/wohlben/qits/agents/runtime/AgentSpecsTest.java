@@ -77,7 +77,7 @@ class AgentSpecsTest {
     LeaseSpec spec = specs.compose(developer());
 
     assertEquals("1000", spec.user());
-    assertEquals(new Limits("4g", "4g", null, null, 800), spec.limits());
+    assertEquals(new Limits("6g", "6g", null, null, 800), spec.limits());
   }
 
   @Test
@@ -132,7 +132,7 @@ class AgentSpecsTest {
   @Test
   void aDomainAnEdgeCannotServeRefusesToCompose() {
     for (String domain : new String[] {null, "", "localhost", "qits.localhost", "nodot"}) {
-      AgentSpecs.Settings settings = new AgentSpecs.Settings(domain, "1000", "4g", null, null, 800);
+      AgentSpecs.Settings settings = new AgentSpecs.Settings(domain, "1000", "6g", null, null, 800);
       assertThrows(
           AgentSpecs.EdgePlaneUnconfigured.class, () -> AgentSpecs.compose(settings, developer()));
     }
