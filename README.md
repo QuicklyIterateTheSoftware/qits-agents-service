@@ -97,7 +97,7 @@ and writes rows only through `control/Agents`, never moves a generation and neve
 
 **The spec** (`AgentSpecs.compose`): image `registry.qits.<domain>/qits/agent:<AgentImage.VERSION>`
 from the pinned `qits-agents-daemon-protocol`; user `1000`; limits the front desk's (memory and
-swap `4g`, `oomScoreAdj 800`); and exactly this env:
+swap `6g`, `oomScoreAdj 800`); and exactly this env:
 
 | Name | Value |
 |---|---|

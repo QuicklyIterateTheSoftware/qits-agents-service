@@ -36,8 +36,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  *       {@code QITS_TOKEN} is the row's own commissioned token, so a rotated token is a roll too.
  *       Never {@link #POLICY_OWNED_ENV}: the AGENT slot policy owns those and qits-system refuses a
  *       spec naming one. Mounts, network and init are the policy's as well.
- *   <li><b>The user and the limits</b> are the front desk's: uid {@code 1000}, a hard {@code 4g}
+ *   <li><b>The user and the limits</b> are the front desk's: uid {@code 1000}, a hard {@code 6g}
  *       memory cap (swap the same), {@code oomScoreAdj 800}, no pids or cpu cap unless configured.
+ *       6g rather than 4g: qits-landing-app's build and tests beside a JVM did not fit (qits-3211).
  * </ul>
  *
  * <p><b>The platform CA's anchors</b> ({@link #TRUST_ANCHORS_ENV}, qits-2636) ride as
