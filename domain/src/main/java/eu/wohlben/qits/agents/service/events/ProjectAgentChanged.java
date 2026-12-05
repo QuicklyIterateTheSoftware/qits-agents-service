@@ -16,9 +16,10 @@ import java.util.UUID;
  * component called {@code name} would rename the event itself. {@code changedAt} is the moment the
  * row changed; {@code occurredAt} carries the same instant on the envelope, beside {@code eventId}.
  *
- * <p>{@code projectId} is a string (qits-3078): the project's UUID as this service publishes it
- * today, or its slug once publishers name projects by slug (epic qits-2909). A reader resolves it
- * through {@code control.ProjectIds}.
+ * <p>{@code projectId} is a string (qits-3078) and carries the project's slug, its logical id
+ * (qits-2954, epic qits-2909); events published before that carry the project's UUID, and so does
+ * one whose row holds no slug. A reader resolves either form through {@code control.ProjectIds}.
+ * {@code projectSlug} repeats the slug and stays for the readers that already use it.
  */
 @RegisterForReflection
 public record ProjectAgentChanged(

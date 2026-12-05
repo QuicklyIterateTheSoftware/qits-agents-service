@@ -407,7 +407,7 @@ public class Agents {
     ProjectAgentChanged event =
         new ProjectAgentChanged(
             Ids.newId(),
-            agent.projectId == null ? null : agent.projectId.toString(),
+            projectRef(agent),
             agent.projectSlug,
             agent.name,
             agent.generation,
@@ -418,6 +418,18 @@ public class Agents {
             at);
     bus.publish(event);
     inProcess.fire(event);
+  }
+
+  /**
+   * The event's {@code projectId}: the project's slug, its logical id (epic qits-2909, qits-2954).
+   * The row always holds it; a row that somehow has none keeps the UUID rather than publishing no
+   * project at all. Readers take either form (qits-3078, qits-2980, qits-3083).
+   */
+  static String projectRef(ProjectAgent agent) {
+    if (agent.projectSlug != null && !agent.projectSlug.isBlank()) {
+      return agent.projectSlug;
+    }
+    return agent.projectId == null ? null : agent.projectId.toString();
   }
 
   private static void copy(

@@ -230,7 +230,9 @@ overhead (usage with no item) counts in its `tokensPerVerified`.
 
 Published on a new agent, a generation change, a desired-state change and every report that
 changes `reported_state`. The agent's name is `agentName`, never `name`: that is `QitsEvent.name()`,
-the event's own name. `eventId` and `occurredAt` ride the envelope.
+the event's own name. `eventId` and `occurredAt` ride the envelope. `projectId` is the project's
+slug (qits-2954); events published before 2026-12 carry its UUID there, and readers take either
+form. `projectSlug` repeats the slug.
 
 ## Building
 
