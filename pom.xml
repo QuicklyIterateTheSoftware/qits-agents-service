@@ -80,7 +80,7 @@
              shared golden-master reader and what each provider answers in each provider state. -->
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
         <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1204.221920</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1206.74635</qits.projects-golden-masters.version>
         <!-- qits-system's lease doors, as the AGENT tenant asks them (runtime/SystemLeasesClient,
              qits-2519): the states `a queued agent lease` and `a running agent lease`. -->
         <qits.system-golden-masters.version>2026.1205.213811</qits.system-golden-masters.version>
