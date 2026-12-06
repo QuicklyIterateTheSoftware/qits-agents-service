@@ -25,6 +25,8 @@ import java.util.UUID;
  *     from an older producer or when the slug could not be read
  * @param mentions every {@code @name} in the body, lower case, each once — what addresses an agent
  *     that does not hold the item (qits-3022)
+ * @param neededBy the roots of the items whose needs name this item (qits-3023); null or empty
+ *     from an older producer, then nobody is told of it as a need
  */
 @RegisterForReflection
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -43,4 +45,5 @@ public record EntityCommented(
     String changedBy,
     String qualifiedId,
     List<String> mentions,
-    Instant commentedAt) {}
+    Instant commentedAt,
+    List<String> neededBy) {}

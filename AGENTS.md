@@ -45,7 +45,7 @@ qits-maintenance's bumps — never by hand.
   No payload field may be called `name` (it is `QitsEvent.name()`): the agent's is `agentName`.
 - **The listeners are thin**: decode with `CanonicalJson.payloadTo`, hand to `control`, WARN and
   return on a payload that will not bind (poison), let a database failure throw (the event stays
-  owed). Their `consumerId`s (`agents-assignments`, `agents-comments`, `agents-claim-closures`, `agents-blocks`) are storage keys: never
+  owed). Their `consumerId`s (`agents-assignments`, `agents-comments`, `agents-claim-closures`, `agents-blocks`, `agents-needs`) are storage keys: never
   rename them. Every listener is passed to `EventstreamPactTest`, every consumed record is listed in
   `api/ApiWireReflection`. The evaluation ledger's `eval-*` consumptions (qits-2521, `bus/Eval*Listener`
   over `control/EvaluationLedger`) are the exception to "consume from now": they replay from the
