@@ -57,6 +57,8 @@ class ClaimsAndTurnsFromEventsTest {
 
   @Inject BlockListener blocks;
 
+  @Inject NeedListener needs;
+
   @Inject Agents agents;
 
   @Inject Fixtures fixtures;
@@ -948,5 +950,185 @@ class ClaimsAndTurnsFromEventsTest {
   void anUnreadableBlockIsSettledUnhandled() {
     blocks.onFrame(frame(UUID.randomUUID(), "EntityBlockChanged", Map.of("blocked", "maybe")));
     assertEquals(List.of(), turns(DEVELOPER));
+  }
+
+  // --- activity on a needed item (qits-3023) ---------------------------------------------------
+
+  /** A comment on {@code qits-2999} ({@link #NEEDED}), a root, that {@code neededBy} need. */
+  static EventFrame commentedOnNeeded(UUID eventId, String changedBy, List<UUID> neededBy) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("eventId", eventId.toString());
+    p.put("commentId", UUID.randomUUID().toString());
+    p.put("entityId", NEEDED.toString());
+    p.put("rootEntityId", NEEDED.toString());
+    p.put("projectId", Fixtures.PROJECT_ID.toString());
+    p.put("archetype", "TICKET");
+    p.put("number", 2999);
+    p.put("qualifiedId", "qits-2999");
+    p.put("title", "The schema");
+    p.put("author", changedBy);
+    p.put("authorName", "Ben");
+    p.put("changedBy", changedBy);
+    p.put("mentions", List.of());
+    p.put("commentedAt", AT.plusSeconds(120).toString());
+    if (neededBy != null) {
+      p.put("neededBy", neededBy.stream().map(UUID::toString).toList());
+    }
+    return frame(eventId, "EntityCommented", p);
+  }
+
+  /** One transition entry of {@code qits-<number>}; {@code neededBy} null leaves the field out. */
+  static Map<String, Object> moved(
+      UUID entityId, int number, String before, String after, String changedBy,
+      List<UUID> neededBy) {
+    Map<String, Object> e = new LinkedHashMap<>();
+    e.put("entityId", entityId.toString());
+    e.put("projectId", Fixtures.PROJECT_ID.toString());
+    e.put("archetype", "TICKET");
+    e.put("status", after);
+    e.put("statusBefore", before);
+    e.put("changedBy", changedBy);
+    e.put("changedByName", "person-sub".equals(changedBy) ? "Ben" : changedBy);
+    e.put("number", number);
+    e.put("qualifiedId", "qits-" + number);
+    if (neededBy != null) {
+      e.put("neededBy", neededBy.stream().map(UUID::toString).toList());
+    }
+    return e;
+  }
+
+  static EventFrame transitioned(UUID eventId, List<Map<String, Object>> entities) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("eventId", eventId.toString());
+    p.put("entities", entities);
+    p.put("transitionedAt", AT.plusSeconds(150).toString());
+    return frame(eventId, "EntityTransitioned", p);
+  }
+
+  /** An assignment of {@code qits-2999} that {@code neededBy} need. */
+  static EventFrame assignedNeeded(
+      UUID eventId, String assignee, String previous, String changedBy, List<UUID> neededBy) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("eventId", eventId.toString());
+    p.put("entityId", NEEDED.toString());
+    p.put("projectId", Fixtures.PROJECT_ID.toString());
+    p.put("archetype", "TICKET");
+    p.put("number", 2999);
+    p.put("qualifiedId", "qits-2999");
+    p.put("title", "The schema");
+    p.put("status", "READY_FOR_DEV");
+    p.put("assignee", assignee);
+    p.put("previousAssignee", previous);
+    p.put("claimed", assignee != null);
+    p.put("changedBy", changedBy);
+    p.put("changedByName", "person-sub".equals(changedBy) ? "Ben" : changedBy);
+    p.put("assignedAt", AT.plusSeconds(180).toString());
+    if (neededBy != null) {
+      p.put("neededBy", neededBy.stream().map(UUID::toString).toList());
+    }
+    return frame(eventId, "EntityAssigned", p);
+  }
+
+  private void developerHoldsTheEpicAndATicket() {
+    developerHoldsTheEpic();
+    assignments.onFrame(
+        assigned(UUID.randomUUID(), TICKET, "TICKET", 2600, "developer", null, "person-sub", "Ben"));
+  }
+
+  private List<AgentTurn> needTurns(UUID agent) {
+    return turns(agent).stream().filter(t -> t.kind == TurnKind.NEED).toList();
+  }
+
+  @Test
+  void aCommentOnANeededItemQueuesOneLineNamingEveryHeldItem() {
+    developerHoldsTheEpicAndATicket();
+    int before = turns(DEVELOPER).size();
+    EventFrame frame = commentedOnNeeded(UUID.randomUUID(), "person-sub", List.of(EPIC, TICKET));
+    comments.onFrame(frame);
+    comments.onFrame(frame);
+
+    List<String> texts = texts(DEVELOPER);
+    assertEquals(before + 1, texts.size(), "once, redelivered or not");
+    assertEquals(
+        "(Ben just commented on qits-2999, which qits-2518 and qits-2600 need)",
+        texts.get(before));
+    assertEquals(List.of(), turns(REVIEWER), "the reviewer holds nothing that needs it");
+  }
+
+  @Test
+  void aCommentOnANeededItemTellsNeitherItsAuthorNorFromAnOlderProducer() {
+    developerHoldsTheEpic();
+    int before = turns(DEVELOPER).size();
+    comments.onFrame(commentedOnNeeded(UUID.randomUUID(), DEVELOPER_SUBJECT, List.of(EPIC)));
+    comments.onFrame(commentedOnNeeded(UUID.randomUUID(), "person-sub", null));
+
+    assertEquals(before, turns(DEVELOPER).size());
+  }
+
+  @Test
+  void aStatusMoveOfANeededItemQueuesOneNeedTurn() {
+    developerHoldsTheEpic();
+    UUID event = UUID.randomUUID();
+    EventFrame frame =
+        transitioned(
+            event,
+            List.of(
+                moved(NEEDED, 2999, "IMPLEMENTING", "IMPLEMENTED", "person-sub", List.of(EPIC)),
+                moved(TICKET, 2600, "REFINED", "REFINED", "person-sub", List.of(EPIC))));
+    needs.onFrame(frame);
+    needs.onFrame(frame);
+
+    List<AgentTurn> turns = needTurns(DEVELOPER);
+    assertEquals(1, turns.size(), "once, redelivered or not; a reshape without a move tells nobody");
+    assertEquals("(qits-2999, which qits-2518 needs, moved to IMPLEMENTED by Ben)", turns.get(0).text);
+    assertEquals(event, turns.get(0).sourceEventId);
+  }
+
+  @Test
+  void aStatusMoveTellsNeitherTheMoverNorFromAnOlderProducer() {
+    developerHoldsTheEpic();
+    needs.onFrame(
+        transitioned(
+            UUID.randomUUID(),
+            List.of(moved(NEEDED, 2999, "REFINED", "READY_FOR_DEV", DEVELOPER_SUBJECT,
+                List.of(EPIC)))));
+    needs.onFrame(
+        transitioned(
+            UUID.randomUUID(),
+            List.of(moved(NEEDED, 2999, "READY_FOR_DEV", "IMPLEMENTING", "person-sub", null))));
+
+    assertEquals(List.of(), needTurns(DEVELOPER));
+  }
+
+  @Test
+  void anAssignmentOfANeededItemQueuesNeedButNotForItsAssignees() {
+    developerHoldsTheEpic();
+    needs.onFrame(assignedNeeded(UUID.randomUUID(), "reviewer", null, "person-sub", List.of(EPIC)));
+    needs.onFrame(assignedNeeded(UUID.randomUUID(), null, "reviewer", "person-sub", List.of(EPIC)));
+    needs.onFrame(assignedNeeded(UUID.randomUUID(), "developer", null, "person-sub", List.of(EPIC)));
+
+    assertEquals(
+        List.of(
+            "(qits-2999, which qits-2518 needs, was assigned to reviewer by Ben)",
+            "(qits-2999, which qits-2518 needs, was unassigned by Ben)"),
+        needTurns(DEVELOPER).stream().map(t -> t.text).toList(),
+        "the developer, its new assignee, hears the assignment itself instead");
+  }
+
+  @Test
+  void aBlockClearedByATransitionReachesTheNeedingHolderOnlyAsTheMove() {
+    developerHoldsTheEpic();
+    int before = turns(DEVELOPER).size();
+    blocks.onFrame(
+        blockChanged(UUID.randomUUID(), false, "cleared by transition to REFINED", "person-sub",
+            "Ben", null, List.of(EPIC)));
+
+    assertEquals(before, turns(DEVELOPER).size());
+  }
+
+  @Test
+  void anUnreadableNeedFrameIsSettledUnhandled() {
+    needs.onFrame(frame(UUID.randomUUID(), "EntityAssigned", Map.of("claimed", "maybe")));
+    needs.onFrame(frame(UUID.randomUUID(), "EntityTransitioned", Map.of("entities", "none")));
   }
 }

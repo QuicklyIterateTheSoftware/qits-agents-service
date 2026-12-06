@@ -3,6 +3,7 @@ package eu.wohlben.qits.agents.service.events;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,8 @@ import java.util.UUID;
  * @param changedBy the principal that made the change — the agent's own token subject when it
  *     self-assigned
  * @param changedByName who that is, for a person to read
+ * @param neededBy the roots of the items whose needs name this item (qits-3023); null or empty
+ *     from an older producer, then nobody is told of it as a need
  */
 @RegisterForReflection
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -40,4 +43,5 @@ public record EntityAssigned(
     boolean claimed,
     String changedBy,
     String changedByName,
-    Instant assignedAt) {}
+    Instant assignedAt,
+    List<String> neededBy) {}

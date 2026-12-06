@@ -30,6 +30,10 @@ public record EntityTransitioned(
    * @param statusBefore the status before: equal to {@code status} for an entity the batch reshaped
    *     without moving it, absent for one the batch created
    * @param number the {@code <n>} of {@code <project-slug>-<n>}
+   * @param qualifiedId {@code <project-slug>-<number>} (qits-2952); absent from an older producer
+   * @param changedByName who moved it, for a person to read (qits-2952); absent from an older producer
+   * @param neededBy the roots of the items whose needs name this entity (qits-3023), filled only
+   *     for an entry whose status moved; null or empty from an older producer
    */
   @RegisterForReflection
   @JsonIgnoreProperties(ignoreUnknown = true)
@@ -44,5 +48,8 @@ public record EntityTransitioned(
       String status,
       String statusBefore,
       String changedBy,
-      long number) {}
+      long number,
+      String qualifiedId,
+      String changedByName,
+      List<String> neededBy) {}
 }

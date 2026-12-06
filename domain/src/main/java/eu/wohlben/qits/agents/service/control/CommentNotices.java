@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jboss.logging.Logger;
@@ -29,6 +30,11 @@ import org.jboss.logging.Logger;
  * event's {@code qualifiedId}, else {@code <projectSlug>-<number>}. An agent that holds the item's
  * root already heard of the comment and hears nothing more; {@code @desk} names no roster agent
  * and stays the desk's (qits-1660).
+ *
+ * <p><b>A comment on an item a held item needs reaches its holder</b> (qits-3023): an agent with
+ * an open claim on a root in the event's {@code neededBy}, that did not hear of the comment already,
+ * reads {@code (<who> just commented on <item>, which <held> needs)} ({@link
+ * NeedNotices#heldNeeding}).
  *
  * <p>A RETIRED agent's claims stay for the record but hear nothing. A redelivered event queues
  * nothing twice ({@code agent_turn_source_uq}, checked by a read first).
@@ -65,6 +71,21 @@ public class CommentNotices {
     for (ProjectAgent agent : mentioned(event)) {
       if (!told.contains(agent.id) && tell(agent, event, itemId(event, agent))) {
         told.add(agent.id);
+      }
+    }
+    // The agents whose held items need the item commented on (qits-3023).
+    UUID itemId = Assignments.Ids.uuid(event.entityId());
+    if (itemId == null) {
+      return;
+    }
+    for (Map.Entry<UUID, List<String>> held :
+        NeedNotices.heldNeeding(itemId, event.neededBy()).entrySet()) {
+      ProjectAgent agent = agents.byId(held.getKey()).orElse(null);
+      if (agent != null && !told.contains(agent.id)) {
+        tell(
+            agent,
+            event,
+            itemId(event, agent) + ", " + NeedNotices.which(held.getValue()));
       }
     }
   }

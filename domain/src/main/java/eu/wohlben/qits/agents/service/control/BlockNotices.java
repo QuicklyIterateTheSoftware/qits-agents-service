@@ -8,8 +8,6 @@ import eu.wohlben.qits.agents.service.events.EntityBlockChanged;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,7 +32,9 @@ import org.jboss.logging.Logger;
  * the block door's {@code Blocked:}/{@code Unblocked:} comment already reaches it ({@link
  * CommentNotices}); a RETIRED agent hears nothing. One turn per agent and event: a redelivery queues
  * nothing twice ({@code agent_turn_source_uq}, checked by a read first). An event from a producer
- * before qits-3085 carries neither field and tells nobody.
+ * before qits-3085 carries neither field and tells nobody. A block a transition cleared ({@code
+ * cleared by transition to <STATUS>}) is not told to the needing holders, who hear the move from
+ * {@link NeedNotices} (qits-3023); the filer still is.
  */
 @ApplicationScoped
 public class BlockNotices {
@@ -59,26 +59,11 @@ public class BlockNotices {
             .collect(Collectors.toSet());
 
     // The agents whose held items need it, each with those items' qualified ids, in order.
-    Map<UUID, List<String>> held = new LinkedHashMap<>();
-    for (String root : event.neededBy() == null ? List.<String>of() : event.neededBy()) {
-      UUID rootId = Assignments.Ids.uuid(root);
-      if (rootId == null || rootId.equals(itemId)) {
-        continue;
-      }
-      for (AgentClaim claim :
-          AgentClaim.<AgentClaim>list("entityId = ?1 and releasedAt is null", rootId)) {
-        List<String> ids = held.computeIfAbsent(claim.agentId, ignored -> new ArrayList<>());
-        if (!ids.contains(claim.qualifiedId)) {
-          ids.add(claim.qualifiedId);
-        }
-      }
-    }
-    for (Map.Entry<UUID, List<String>> entry : held.entrySet()) {
-      if (!holders.contains(entry.getKey())) {
-        tell(
-            agents.byId(entry.getKey()).orElse(null),
-            event,
-            "which " + joined(entry.getValue()) + (entry.getValue().size() == 1 ? " needs" : " need"));
+    Map<UUID, List<String>> held = NeedNotices.heldNeeding(itemId, event.neededBy());
+    // A block a transition cleared reaches them as that move's line (qits-3023), not twice.
+    if (!clearedByTransition(event)) {
+      for (Map.Entry<UUID, List<String>> entry : held.entrySet()) {
+        tell(agents.byId(entry.getKey()).orElse(null), event, NeedNotices.which(entry.getValue()));
       }
     }
 
@@ -89,6 +74,13 @@ public class BlockNotices {
         && ProjectIds.names(filer, event.projectId())) {
       tell(filer, event, "which you filed");
     }
+  }
+
+  /** An unblock that a status move made, which {@link NeedNotices} tells as the move. */
+  static boolean clearedByTransition(EntityBlockChanged event) {
+    return !event.blocked()
+        && event.reason() != null
+        && event.reason().startsWith("cleared by transition to ");
   }
 
   /** Queues the line for a RUNNING agent that did not make the change. */
