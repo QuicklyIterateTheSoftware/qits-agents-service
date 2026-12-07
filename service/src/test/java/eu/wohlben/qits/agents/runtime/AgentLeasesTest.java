@@ -203,9 +203,11 @@ class AgentLeasesTest {
 
     assertNull(fixtures.read(DEVELOPER).leaseId);
     assertEquals(List.of(new FakeSystem.Call("end", leaseId, null, null)), system.writes());
+    // qits-3212: SystemLeasesClient can purge a work volume now, and only a move does
+    // (AgentMigrations); the lease life here has no way to.
     assertTrue(
-        java.util.Arrays.stream(SystemLeasesClient.class.getDeclaredMethods())
+        java.util.Arrays.stream(AgentLeases.class.getDeclaredMethods())
             .noneMatch(m -> m.getName().toLowerCase(java.util.Locale.ROOT).contains("volume")),
-        "the runtime has no way to purge a work volume at all");
+        "ending a lease never purges its work volume");
   }
 }

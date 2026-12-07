@@ -2,8 +2,10 @@ package eu.wohlben.qits.agents.service.control;
 
 /**
  * A refusal the domain states and the REST layer turns into a status: {@link Kind#BAD_REQUEST} is
- * 400, {@link Kind#FORBIDDEN} 403, {@link Kind#NOT_FOUND} 404 and {@link Kind#CONFLICT} 409. The
- * message is the answer's text, so it never carries a token.
+ * 400, {@link Kind#FORBIDDEN} 403, {@link Kind#NOT_FOUND} 404, {@link Kind#CONFLICT} 409, {@link
+ * Kind#TOO_LARGE} 413 and {@link Kind#UNAVAILABLE} 503. The message is the answer's text, so it
+ * never carries a token. A refusal with a machine code (qits-3212's migration refusals) starts its
+ * text with it: {@code CODE: why} ({@link #conflict(String, String)}).
  */
 public class AgentsException extends RuntimeException {
 
@@ -12,7 +14,11 @@ public class AgentsException extends RuntimeException {
     BAD_REQUEST,
     FORBIDDEN,
     NOT_FOUND,
-    CONFLICT
+    CONFLICT,
+    /** A body over its cap (413). */
+    TOO_LARGE,
+    /** A peer this answer depends on could not be asked (503). */
+    UNAVAILABLE
   }
 
   private final Kind kind;
@@ -40,5 +46,18 @@ public class AgentsException extends RuntimeException {
 
   public static AgentsException conflict(String message) {
     return new AgentsException(Kind.CONFLICT, message);
+  }
+
+  /** A 409 whose text is {@code <code>: <message>}, the code first so a client can branch on it. */
+  public static AgentsException conflict(String code, String message) {
+    return new AgentsException(Kind.CONFLICT, code + ": " + message);
+  }
+
+  public static AgentsException tooLarge(String message) {
+    return new AgentsException(Kind.TOO_LARGE, message);
+  }
+
+  public static AgentsException unavailable(String message) {
+    return new AgentsException(Kind.UNAVAILABLE, message);
   }
 }

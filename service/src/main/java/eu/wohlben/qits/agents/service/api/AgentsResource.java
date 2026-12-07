@@ -11,6 +11,7 @@ import eu.wohlben.qits.agents.service.api.AgentsWire.UsageReport;
 import eu.wohlben.qits.agents.service.control.Agents;
 import eu.wohlben.qits.agents.service.control.AgentsException;
 import eu.wohlben.qits.agents.service.control.EvaluationLedger;
+import eu.wohlben.qits.agents.service.control.Migrations;
 import eu.wohlben.qits.agents.service.entity.DesiredState;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
@@ -60,6 +61,8 @@ public class AgentsResource {
   @Inject Agents agents;
 
   @Inject EvaluationLedger ledger;
+
+  @Inject Migrations migrations;
 
   @Inject SecurityIdentity identity;
 
@@ -140,7 +143,9 @@ public class AgentsResource {
   @Operation(
       operationId = "getAgentLaunch",
       summary = "What the runtime starts the agent with, its credential included")
-  @APIResponse(responseCode = "200", description = "The launch")
+  @APIResponse(
+      responseCode = "200",
+      description = "The launch; `migration` is the agent's open move to another target, or null")
   @APIResponse(responseCode = "403", description = "Another agent's credential")
   @APIResponse(responseCode = "404", description = "The project declares no such agent")
   @APIResponse(
@@ -158,7 +163,7 @@ public class AgentsResource {
     LOG.infof(
         "launch of %s/%s generation %d read by %s",
         agent.projectSlug, agent.name, agent.generation, Callers.subject(identity));
-    return LaunchDto.of(agent);
+    return LaunchDto.of(agent, migrations.open(agent.id).orElse(null));
   }
 
   @PUT

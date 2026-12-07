@@ -134,4 +134,26 @@ class ConsumerPactVerificationTest {
   Map<String, String> anEvaluationLedger() {
     return states.params(ProviderStates.AN_EVALUATION_LEDGER);
   }
+
+  @State(ProviderStates.A_RUNNING_AGENT_TO_MIGRATE)
+  Map<String, String> aRunningAgentToMigrate() {
+    return states.params(ProviderStates.A_RUNNING_AGENT_TO_MIGRATE);
+  }
+
+  @State(ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION)
+  Map<String, String> aRunningAgentWithARequestedMigration() {
+    return states.params(ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION);
+  }
+
+  @State(ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF)
+  Map<String, String> aRunningAgentWithARequestedMigrationCallingAsItself() {
+    return states.params(
+        ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF);
+  }
+
+  @State(ProviderStates.A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF)
+  Map<String, String> aRunningAgentWithARestoringMigrationCallingAsItself() {
+    return states.params(
+        ProviderStates.A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF);
+  }
 }

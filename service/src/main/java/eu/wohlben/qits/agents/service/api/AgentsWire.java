@@ -1,6 +1,7 @@
 package eu.wohlben.qits.agents.service.api;
 
 import eu.wohlben.qits.agents.service.entity.AgentClaim;
+import eu.wohlben.qits.agents.service.entity.AgentMigration;
 import eu.wohlben.qits.agents.service.entity.AgentTurn;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import java.time.Instant;
@@ -146,9 +147,10 @@ public final class AgentsWire {
       String sessionId,
       String token,
       String tokenSubject,
-      List<String> disabledPlugins) {
+      List<String> disabledPlugins,
+      LaunchMigration migration) {
 
-    static LaunchDto of(ProjectAgent agent) {
+    static LaunchDto of(ProjectAgent agent, AgentMigration migration) {
       return new LaunchDto(
           agent.projectSlug,
           agent.projectId,
@@ -160,7 +162,71 @@ public final class AgentsWire {
           agent.sessionId,
           agent.tokenValue,
           agent.tokenSubject,
-          plugins(agent));
+          plugins(agent),
+          migration == null ? null : LaunchMigration.of(migration));
+    }
+  }
+
+  /**
+   * {@code launch}'s {@code migration} (qits-3212): the agent's open move to another target — what
+   * its daemon acts on (REQUESTED: check and pack; RESTORING: restore) — or null when there is none.
+   */
+  public record LaunchMigration(UUID id, String state, boolean force) {
+
+    static LaunchMigration of(AgentMigration migration) {
+      return new LaunchMigration(migration.id, migration.state.name(), migration.force);
+    }
+  }
+
+  /**
+   * {@code POST …/migration} (qits-3212): the target to move to, null for anywhere but where the
+   * agent runs; {@code force} skips the busy and not-running checks and the wait for the daemon.
+   * The whole body may be absent.
+   */
+  public record MigrationRequest(UUID targetId, Boolean force) {}
+
+  /**
+   * {@code PUT …/migration/report} (qits-3212): the daemon's answer on its open move — READY or
+   * REFUSED while it is REQUESTED, RESTORED while it is RESTORING — with its check's findings and,
+   * on READY, the harness session the bundle carries.
+   */
+  public record MigrationReport(
+      UUID migrationId, String state, List<String> findings, String sessionId) {}
+
+  /**
+   * One move of an agent to another target (qits-3212). {@code hasBundle} says whether the packed
+   * state is held; the bytes are served by {@code GET …/migration/bundle} alone.
+   */
+  public record MigrationDto(
+      UUID id,
+      String state,
+      UUID pinTargetId,
+      UUID avoidTargetId,
+      UUID fromTargetId,
+      boolean force,
+      List<String> findings,
+      String detail,
+      String bundleSessionId,
+      boolean hasBundle,
+      String requestedBy,
+      Instant requestedAt,
+      Instant updatedAt) {
+
+    static MigrationDto of(AgentMigration migration) {
+      return new MigrationDto(
+          migration.id,
+          migration.state.name(),
+          migration.pinTargetId,
+          migration.avoidTargetId,
+          migration.fromTargetId,
+          migration.force,
+          migration.findings == null ? List.of() : List.of(migration.findings),
+          migration.detail,
+          migration.bundleSessionId,
+          migration.hasBundle,
+          migration.requestedBy,
+          migration.requestedAt,
+          migration.updatedAt);
     }
   }
 

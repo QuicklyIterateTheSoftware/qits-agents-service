@@ -3,6 +3,7 @@ package eu.wohlben.qits.agents.service.support;
 import eu.wohlben.qits.agents.service.control.AgentCredentials;
 import eu.wohlben.qits.agents.service.control.ProjectDirectory;
 import eu.wohlben.qits.agents.service.entity.AgentClaim;
+import eu.wohlben.qits.agents.service.entity.AgentMigration;
 import eu.wohlben.qits.agents.service.entity.AgentTurn;
 import eu.wohlben.qits.agents.service.entity.DesiredState;
 import eu.wohlben.qits.agents.service.entity.EvalActivity;
@@ -16,6 +17,7 @@ import eu.wohlben.qits.agents.service.entity.EvalTransition;
 import eu.wohlben.qits.agents.service.entity.EvalUsage;
 import eu.wohlben.qits.agents.service.entity.EvalUsageMessage;
 import eu.wohlben.qits.agents.service.entity.EvalWait;
+import eu.wohlben.qits.agents.service.entity.MigrationState;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
@@ -52,6 +54,7 @@ public class Fixtures {
   /** Deletes every row of the three tables and of the evaluation ledger. */
   @Transactional
   public void clear() {
+    AgentMigration.deleteAll();
     AgentTurn.deleteAll();
     AgentClaim.deleteAll();
     ProjectAgent.deleteAll();
@@ -230,6 +233,62 @@ public class Fixtures {
   public void trustAnchors(UUID agentId, String pem) {
     ProjectAgent agent = ProjectAgent.findById(agentId);
     agent.trustAnchors = pem;
+  }
+
+  /**
+   * A move of the agent (qits-3212), written directly: {@code state}, requested at {@code
+   * requestedAt}, placed by {@code pin}/{@code avoid}, holding {@code bundle} when given.
+   */
+  @Transactional
+  public AgentMigration migration(
+      UUID id,
+      UUID agentId,
+      MigrationState state,
+      UUID pin,
+      UUID avoid,
+      boolean force,
+      byte[] bundle,
+      Instant requestedAt) {
+    AgentMigration migration = new AgentMigration();
+    migration.id = id;
+    migration.agentId = agentId;
+    migration.state = state;
+    migration.pinTargetId = pin;
+    migration.avoidTargetId = avoid;
+    migration.force = force;
+    migration.bundle = bundle;
+    migration.requestedBy = "an-operator";
+    migration.requestedAt = requestedAt;
+    migration.updatedAt = requestedAt;
+    migration.persist();
+    return migration;
+  }
+
+  /** Names the target the moved agent ran on. */
+  @Transactional
+  public void migrationFrom(UUID migrationId, UUID fromTargetId) {
+    AgentMigration migration = AgentMigration.findById(migrationId);
+    migration.fromTargetId = fromTargetId;
+  }
+
+  /** Moves the move's {@code requested_at} back by {@code by}, as if asked for that long ago. */
+  @Transactional
+  public void backdate(UUID migrationId, java.time.Duration by) {
+    AgentMigration migration = AgentMigration.findById(migrationId);
+    migration.requestedAt = migration.requestedAt.minus(by);
+  }
+
+  /** The agent's moves, oldest first, detached. */
+  @Transactional
+  public List<AgentMigration> migrations(UUID agentId) {
+    return AgentMigration.list("agentId = ?1 order by requestedAt, id", agentId);
+  }
+
+  /** The bundle a move holds, or null. */
+  @Transactional
+  public byte[] bundle(UUID migrationId) {
+    AgentMigration migration = AgentMigration.findById(migrationId);
+    return migration.bundle;
   }
 
   @Transactional

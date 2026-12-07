@@ -21,6 +21,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,7 +37,10 @@ import org.junit.jupiter.api.Test;
  *   <li>{@code getLease}, {@code replaceLeaseSpec} and {@code endLease} in {@value #RUNNING}: the
  *       sweep reads the lease, rolls it onto a changed spec, and ends it for a RETIRED agent ({@code
  *       getLease}'s {@code spec.image} keeps a roll from moving it to an older tag, qits-2667);
- *   <li>{@code listLeases} in {@value #RUNNING}: the adoption of a lease a crash left unrecorded.
+ *   <li>{@code listLeases} in {@value #RUNNING}: the adoption of a lease a crash left unrecorded;
+ *   <li>{@code purgeWorkVolume} in {@value #UNUSED_VOLUME} (qits-3212): a moved agent's work volume
+ *       purged once its lease has ended, so its next lease is placed afresh ({@code
+ *       AgentMigrations}); {@code getLease}'s {@code targetId} is where a move starts from.
  * </ul>
  *
  * <p>The pact is {@code pacts/qits-agents-service_qits-system-service.json}; {@code
@@ -52,6 +56,9 @@ class SystemPactTest {
 
   static final String RUNNING = "a running agent lease";
 
+  /** qits-3212: qits-system's work volume of an agent with no live lease. */
+  static final String UNUSED_VOLUME = "an unused agent work volume";
+
   /** Every call is made by a pass of {@code AgentLeaseSweep} (its interval, or a committed change). */
   static final GoldenInteraction CREATE =
       GoldenInteraction.of(Trigger.schedule("AgentLeases.apply"), QUEUED, "createLease")
@@ -61,7 +68,7 @@ class SystemPactTest {
   static final GoldenInteraction GET =
       GoldenInteraction.of(Trigger.schedule("AgentLeases.observe"), RUNNING, "getLease")
           .header("Authorization", "{authorization}")
-          .consumes("id", "state", "specHash", "spec.image");
+          .consumes("id", "state", "specHash", "spec.image", "targetId");
 
   static final GoldenInteraction LIST =
       GoldenInteraction.of(Trigger.schedule("AgentLeases.apply"), RUNNING, "listLeases")
@@ -78,8 +85,13 @@ class SystemPactTest {
           .header("Authorization", "{authorization}")
           .consumes("id", "state");
 
+  static final GoldenInteraction PURGE =
+      GoldenInteraction.of(Trigger.schedule("AgentMigrations.step"), UNUSED_VOLUME, "purgeWorkVolume")
+          .header("Authorization", "{authorization}")
+          .consumes("workKey", "targetId");
+
   static final ConsumerPact PACT =
-      ConsumerPact.of(IdpPactTest.CONSUMER, SYSTEM, CREATE, GET, LIST, ROLL, END);
+      ConsumerPact.of(IdpPactTest.CONSUMER, SYSTEM, CREATE, GET, LIST, ROLL, END, PURGE);
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -111,6 +123,8 @@ class SystemPactTest {
           assertEquals(
               SYSTEM.json(RUNNING, GET.operationId()).path("spec").path("image").asText(),
               lease.get().image());
+          assertEquals(
+              UUID.fromString(recorded.params().get("targetId")), lease.get().targetId());
         });
   }
 
@@ -157,6 +171,26 @@ class SystemPactTest {
           Optional<Lease> lease = client(url, recorded.params().get("authorization")).end(leaseId);
           assertTrue(lease.isPresent());
           assertEquals(LeaseState.ENDING, lease.get().leaseState());
+        });
+  }
+
+  /**
+   * PENDING until the pinned {@code qits-system-golden-masters} carries {@value #UNUSED_VOLUME}
+   * (qits-3212): skipped, naming what it needs, rather than failing on a state it cannot find.
+   */
+  @Test
+  void aMovedAgentsWorkVolumeIsPurged() {
+    Assumptions.assumeTrue(PACT.recorded().contains(PURGE), PACT.needs(PURGE));
+    PACT.run(
+        PURGE,
+        (url, recorded) -> {
+          String workKey = recorded.params().get("workKey");
+          var purge = client(url, recorded.params().get("authorization")).purgeWorkVolume(workKey);
+          assertTrue(purge.isPresent());
+          assertEquals(workKey, purge.get().workKey());
+          assertEquals(
+              UUID.fromString(SYSTEM.json(UNUSED_VOLUME, PURGE.operationId()).path("targetId").asText()),
+              purge.get().targetId());
         });
   }
 

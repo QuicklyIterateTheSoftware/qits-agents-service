@@ -5,6 +5,9 @@ import eu.wohlben.qits.agents.runtime.SystemLeasesApi.LeaseSpec;
 import eu.wohlben.qits.agents.runtime.SystemLeasesApi.LeaseState;
 import eu.wohlben.qits.agents.runtime.SystemLeasesClient.LeaseRefused;
 import eu.wohlben.qits.agents.service.control.Agents;
+import eu.wohlben.qits.agents.service.control.Migrations;
+import eu.wohlben.qits.agents.service.entity.AgentMigration;
+import eu.wohlben.qits.agents.service.entity.MigrationState;
 import eu.wohlben.qits.agents.service.entity.DesiredState;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -24,7 +27,8 @@ import org.jboss.logging.Logger;
  *       answer's id is stored in {@code agent.lease_id}. A {@code LEASE_EXISTS} refusal is a lease a
  *       crash left between the ask and the store: this tenant's live lease for the agent is adopted.
  *   <li><b>{@link #end}</b>: {@code DELETE /system/api/leases/{id}}, then {@code lease_id} cleared.
- *       The work volume is never touched: the AGENT policy keeps it for the agent's next lease.
+ *       The work volume is never touched here: the AGENT policy keeps it for the agent's next lease
+ *       (only a move purges it, {@code AgentMigrations}, qits-3212).
  *   <li><b>{@link #observe}</b>: the lease read; EXITED or FAILED is ended and asked for again, as
  *       {@code DeskLeases.observe} does; ENDED (or gone) is forgotten and asked for again.
  * </ul>
@@ -49,14 +53,58 @@ public class AgentLeases {
 
   @Inject Agents agents;
 
+  @Inject Migrations migrations;
+
   @Inject AgentSpecs specs;
 
   @Inject SystemLeasesClient system;
 
   @Inject TrustAnchorSource trustAnchorSource;
 
-  /** Asks for the agent's lease when it is RUNNING with none; answers the lease id it recorded. */
+  /**
+   * Where a lease is to be placed (qits-3212): {@code pinTargetId} considers that target only,
+   * {@code avoidTargetId} prefers any other; both null is anywhere, an ordinary lease.
+   */
+  public record Placement(UUID pinTargetId, UUID avoidTargetId) {
+
+    /** Anywhere. */
+    public static final Placement ANYWHERE = new Placement(null, null);
+
+    /** Where {@code migration} says its new lease goes. */
+    public static Placement of(AgentMigration migration) {
+      return new Placement(migration.pinTargetId, migration.avoidTargetId);
+    }
+  }
+
+  /**
+   * Asks for the agent's lease when it is RUNNING with none; answers the lease id it recorded. An
+   * agent being moved (qits-3212) is left alone while the move holds its lease (REQUESTED, PACKED,
+   * MOVING: {@code AgentMigrations} asks for it), and a lease asked for while the move is RESTORING
+   * — a re-lease after its new container failed — is placed as the move says.
+   */
   public Optional<UUID> apply(ProjectAgent agent) {
+    if (agent == null || agent.desiredState != DesiredState.RUNNING || agent.leaseId != null) {
+      return Optional.empty();
+    }
+    Optional<AgentMigration> move = migrations.open(agent.id);
+    if (move.isPresent() && move.get().state.holdsTheLease()) {
+      LOG.debugf(
+          "agent %s/%s is being moved (%s); its move asks for its lease",
+          agent.projectSlug, agent.name, move.get().state);
+      return Optional.empty();
+    }
+    return apply(
+        agent,
+        move.filter(m -> m.state == MigrationState.RESTORING)
+            .map(Placement::of)
+            .orElse(Placement.ANYWHERE));
+  }
+
+  /**
+   * {@link #apply(ProjectAgent)} placed as {@code placement}, whatever move the agent has: the one
+   * entry {@code AgentMigrations} asks a moved agent's new lease through.
+   */
+  public Optional<UUID> apply(ProjectAgent agent, Placement placement) {
     if (agent == null || agent.desiredState != DesiredState.RUNNING || agent.leaseId != null) {
       return Optional.empty();
     }
@@ -78,7 +126,13 @@ public class AgentLeases {
     }
     Lease lease;
     try {
-      lease = system.create(agent.id, agent.projectId, spec);
+      lease =
+          system.create(
+              agent.id,
+              agent.projectId,
+              spec,
+              placement.pinTargetId(),
+              placement.avoidTargetId());
     } catch (LeaseRefused refused) {
       if (SystemLeasesClient.LEASE_EXISTS.equals(refused.code())) {
         return adopt(agent, pem);
@@ -100,8 +154,15 @@ public class AgentLeases {
       return Optional.empty();
     }
     LOG.infof(
-        "Asked for AGENT lease %s for agent %s/%s (%s, image %s)",
-        lease.id(), agent.projectSlug, agent.name, lease.state(), spec.image());
+        "Asked for AGENT lease %s for agent %s/%s (%s, image %s%s)",
+        lease.id(),
+        agent.projectSlug,
+        agent.name,
+        lease.state(),
+        spec.image(),
+        placement.equals(Placement.ANYWHERE)
+            ? ""
+            : ", pin " + placement.pinTargetId() + ", avoid " + placement.avoidTargetId());
     return Optional.of(lease.id());
   }
 

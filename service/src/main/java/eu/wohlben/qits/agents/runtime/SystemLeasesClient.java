@@ -6,6 +6,7 @@ import eu.wohlben.qits.agents.runtime.SystemLeasesApi.Lease;
 import eu.wohlben.qits.agents.runtime.SystemLeasesApi.LeaseRequest;
 import eu.wohlben.qits.agents.runtime.SystemLeasesApi.LeaseSpec;
 import eu.wohlben.qits.agents.runtime.SystemLeasesApi.SpecRequest;
+import eu.wohlben.qits.agents.runtime.SystemLeasesApi.WorkVolumePurge;
 import eu.wohlben.qits.agents.service.projects.ServiceBearer;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -27,7 +28,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
  *
  * <p><b>Every failure is a {@link LeaseRefused}</b>, with qits-system's status and {@code code}
  * where it answered ({@code ErrorBody{code, message}}) and -1 where nothing did. A 404 to a read
- * or an end is no lease and answers empty. Nothing here runs inside a transaction.
+ * or an end is no lease and answers empty, and a 404 to a purge no volume. Nothing here runs inside a transaction.
  */
 @ApplicationScoped
 public class SystemLeasesClient {
@@ -37,6 +38,9 @@ public class SystemLeasesClient {
 
   /** The code qits-system refuses a second live lease for one work key with. */
   public static final String LEASE_EXISTS = "LEASE_EXISTS";
+
+  /** The code qits-system refuses to purge a work volume a live lease still holds with. */
+  public static final String WORK_VOLUME_IN_USE = "WORK_VOLUME_IN_USE";
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -87,8 +91,25 @@ public class SystemLeasesClient {
    * project ({@code projectId}, null for none) so the lease's events name it (qits-2907).
    */
   public Lease create(UUID agentId, UUID projectId, LeaseSpec spec) {
+    return create(agentId, projectId, spec, null, null);
+  }
+
+  /**
+   * {@link #create(UUID, UUID, LeaseSpec)}, placed: {@code pinTargetId} considers that target only,
+   * {@code avoidTargetId} any other first (qits-3212's moved agent). Null states neither.
+   */
+  public Lease create(
+      UUID agentId, UUID projectId, LeaseSpec spec, UUID pinTargetId, UUID avoidTargetId) {
     LeaseRequest request =
-        new LeaseRequest(SLOT_TYPE, agentId.toString(), projectId, workKey(agentId), 0, spec);
+        new LeaseRequest(
+            SLOT_TYPE,
+            agentId.toString(),
+            projectId,
+            workKey(agentId),
+            0,
+            spec,
+            pinTargetId,
+            avoidTargetId);
     return call(
         () -> api.createLease(authorization(), request),
         "ask for an AGENT lease for agent " + agentId);
@@ -114,10 +135,21 @@ public class SystemLeasesClient {
 
   /**
    * {@code DELETE /system/api/leases/{id}}: ENDING or ENDED; empty when there is no such lease. The
-   * work volume is never asked about: the AGENT policy keeps it for the next lease.
+   * work volume is kept (the AGENT policy keeps it for the next lease); only a move purges it,
+   * with {@link #purgeWorkVolume} (qits-3212).
    */
   public Optional<Lease> end(UUID leaseId) {
     return absentOn404(() -> api.endLease(authorization(), leaseId), "end lease " + leaseId);
+  }
+
+  /**
+   * {@code DELETE /system/api/work-volumes/{workKey}}: the agent's work volume purged (qits-3212).
+   * Empty when there is none (404), which is as good as purged; a {@link LeaseRefused} with {@link
+   * #WORK_VOLUME_IN_USE} while a live lease still holds it.
+   */
+  public Optional<WorkVolumePurge> purgeWorkVolume(String workKey) {
+    return absentOn404(
+        () -> api.purgeWorkVolume(authorization(), workKey), "purge work volume " + workKey);
   }
 
   // --- internals ---------------------------------------------------------------------------------
@@ -131,7 +163,7 @@ public class SystemLeasesClient {
     }
   }
 
-  private Optional<Lease> absentOn404(Call<Lease> call, String what) {
+  private <T> Optional<T> absentOn404(Call<T> call, String what) {
     try {
       return Optional.ofNullable(call(call, what));
     } catch (LeaseRefused refused) {

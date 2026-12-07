@@ -13,6 +13,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,10 +70,24 @@ public interface SystemLeasesApi {
       @PathParam("leaseId") UUID leaseId);
 
   /**
+   * {@code DELETE /work-volumes/{workKey}}: this tenant's work volume purged (qits-3212), so the
+   * agent's next lease is placed afresh rather than pinned to the target that holds it. 202 the
+   * purge is asked for; 404 there is none; 409 {@code WORK_VOLUME_IN_USE} a live lease holds it.
+   */
+  @DELETE
+  @Path("/work-volumes/{workKey}")
+  @Produces(MediaType.APPLICATION_JSON)
+  WorkVolumePurge purgeWorkVolume(
+      @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
+      @PathParam("workKey") String workKey);
+
+  /**
    * {@code POST /leases}'s body. The owner ref names the agent; {@code projectId} names the agent's
    * project, which qits-system records on the lease and its {@code TargetLeaseChanged} names by slug
    * (qits-2907). Null leaves it out of the body, so a request that names no project is the shape it
-   * was before the field.
+   * was before the field. {@code pinTargetId} (consider this target only) and {@code avoidTargetId}
+   * (any other target first) place a moved agent's lease (qits-3212); null leaves each out, so an
+   * ordinary lease's body is what it was before them.
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   record LeaseRequest(
@@ -81,7 +96,14 @@ public interface SystemLeasesApi {
       UUID projectId,
       String workKey,
       int priority,
-      LeaseSpec spec) {}
+      LeaseSpec spec,
+      UUID pinTargetId,
+      UUID avoidTargetId) {}
+
+  /** {@code DELETE /work-volumes/{workKey}}'s answer: the volume whose purge was asked for. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record WorkVolumePurge(
+      String ownerApp, String workKey, UUID targetId, String volumeName, Instant purgeRequestedAt) {}
 
   /** {@code PUT /leases/{id}/spec}'s body. */
   record SpecRequest(LeaseSpec spec) {}
@@ -108,7 +130,8 @@ public interface SystemLeasesApi {
    * qits-system's sha256 of the canonical spec it holds — the same {@link AgentSpecs#hash} computes,
    * which is how a roll is decided without a stored copy of the spec (env values are redacted on
    * every answer). {@code spec} is read for its image alone — what a roll compares tags by
-   * (qits-2667); it is null when qits-system answers none.
+   * (qits-2667); it is null when qits-system answers none. {@code targetId} is the execution target
+   * the lease is placed on, null while it is QUEUED — what a move avoids and starts from (qits-3212).
    */
   @JsonIgnoreProperties(ignoreUnknown = true)
   record Lease(
@@ -120,7 +143,8 @@ public interface SystemLeasesApi {
       String specHash,
       Integer exitCode,
       String detail,
-      LeaseSpecView spec) {
+      LeaseSpecView spec,
+      UUID targetId) {
 
     public LeaseState leaseState() {
       return LeaseState.parse(state);

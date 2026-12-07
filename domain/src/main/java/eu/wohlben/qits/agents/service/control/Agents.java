@@ -261,6 +261,22 @@ public class Agents {
     agent.updatedAt = now();
   }
 
+  // --- a move to another target (qits-3212) ----------------------------------------------------
+
+  /**
+   * Publishes the agent's state because one of its moves was asked for, refused, failed or done
+   * ({@code control/Migrations}, in its write transaction), so the daemon reads {@code launch} and
+   * the runtime sweeps at once. Writes nothing to the row: a move changes no generation, desired or
+   * reported state, and the event carries the row as it is.
+   */
+  @Transactional
+  public void migrationChanged(ProjectAgent agent) {
+    if (agent == null) {
+      return;
+    }
+    changed(agent, now());
+  }
+
   // --- the roster reconcile's writes -----------------------------------------------------------
 
   /** What {@link #declare} did to the row. */

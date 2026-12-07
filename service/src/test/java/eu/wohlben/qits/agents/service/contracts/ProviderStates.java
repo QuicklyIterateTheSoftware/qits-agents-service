@@ -1,6 +1,7 @@
 package eu.wohlben.qits.agents.service.contracts;
 
 import eu.wohlben.qits.agents.service.api.Roles;
+import eu.wohlben.qits.agents.service.entity.MigrationState;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.support.ContractCallers;
@@ -8,6 +9,7 @@ import eu.wohlben.qits.agents.service.support.Fixtures;
 import eu.wohlben.qits.agents.service.support.LedgerRows;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -57,6 +59,37 @@ public class ProviderStates {
    */
   public static final String AN_EVALUATION_LEDGER = "an evaluation ledger";
 
+  /**
+   * qits' developer as {@value #A_RUNNING_AGENT} stages it — IDLE, no lease, never moved — and a
+   * target to move it to, {@code targetId} (qits-3212). With no lease there is no daemon to check,
+   * so the recorded request is forced.
+   */
+  public static final String A_RUNNING_AGENT_TO_MIGRATE = "a running agent to migrate";
+
+  /**
+   * qits' developer as {@value #A_RUNNING_AGENT} stages it, with a REQUESTED move to {@code
+   * targetId} from another target, holding no bundle yet (qits-3212).
+   */
+  public static final String A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION =
+      "a running agent with a requested migration";
+
+  /**
+   * The same move holding a bundle, and the agent's own credential granted as {@code
+   * authorization}: what its daemon sees and does while it checks and packs (qits-3212).
+   */
+  public static final String A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF =
+      "a running agent with a requested migration calling as itself";
+
+  /**
+   * qits' developer with a RESTORING move holding the bundle {@link #BUNDLE}, and its own credential
+   * granted as {@code authorization}: what the daemon in the new container restores (qits-3212).
+   */
+  public static final String A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF =
+      "a running agent with a restoring migration calling as itself";
+
+  /** The bundle the migration states hold, and the one the recorded upload sends. */
+  public static final String BUNDLE = "contract-bundle\n";
+
   /** Who the operator recordings call as. */
   public static final String OPERATOR = "operator";
 
@@ -74,6 +107,14 @@ public class ProviderStates {
   static final UUID RELEASED_ITEM = UUID.fromString("b18236d4-e8f9-4a1b-86b7-c2d3e4f5a6b7");
 
   static final UUID WAIT_TURN = UUID.fromString("c29347e5-f9a0-4b2c-97c8-d3e4f5a6b7c8");
+
+  static final UUID MIGRATION = UUID.fromString("d3a458f6-0ab1-4c3d-88d9-e4f5a6b7c8d9");
+
+  /** The target a move goes to. */
+  static final UUID TARGET = UUID.fromString("e4b56907-1bc2-4d4e-99ea-f5a6b7c8d9ea");
+
+  /** The target the moved agent ran on. */
+  static final UUID FROM_TARGET = UUID.fromString("f5c67a18-2cd3-4e5f-8afb-a6b7c8d9eafb");
 
   /** What a state hands back: its parameters, keys sorted, and no unique tokens. */
   public record Setup(Map<String, String> params) {
@@ -95,6 +136,15 @@ public class ProviderStates {
         A_RUNNING_AGENT_WITH_A_PENDING_WAIT_TURN_CALLING_AS_ITSELF,
         this::aRunningAgentWithAPendingWaitTurnCallingAsItself);
     states.put(AN_EVALUATION_LEDGER, this::anEvaluationLedger);
+    states.put(A_RUNNING_AGENT_TO_MIGRATE, this::aRunningAgentToMigrate);
+    states.put(
+        A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION, this::aRunningAgentWithARequestedMigration);
+    states.put(
+        A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF,
+        this::aRunningAgentWithARequestedMigrationCallingAsItself);
+    states.put(
+        A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF,
+        this::aRunningAgentWithARestoringMigrationCallingAsItself);
   }
 
   public Set<String> names() {
@@ -181,6 +231,62 @@ public class ProviderStates {
     Map<String, String> params = new TreeMap<>();
     params.put("project", Fixtures.PROJECT);
     return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /** See {@link #A_RUNNING_AGENT_TO_MIGRATE}. */
+  private Setup aRunningAgentToMigrate() {
+    stage();
+    Map<String, String> params = agentParams();
+    params.put("targetId", TARGET.toString());
+    return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /** See {@link #A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION}. */
+  private Setup aRunningAgentWithARequestedMigration() {
+    stageMigration(MigrationState.REQUESTED, null);
+    return new Setup(Collections.unmodifiableMap(migrationParams()));
+  }
+
+  /** See {@link #A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF}. */
+  private Setup aRunningAgentWithARequestedMigrationCallingAsItself() {
+    stageMigration(MigrationState.REQUESTED, BUNDLE.getBytes(StandardCharsets.UTF_8));
+    return new Setup(Collections.unmodifiableMap(asItself(migrationParams())));
+  }
+
+  /** See {@link #A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF}. */
+  private Setup aRunningAgentWithARestoringMigrationCallingAsItself() {
+    stageMigration(MigrationState.RESTORING, BUNDLE.getBytes(StandardCharsets.UTF_8));
+    return new Setup(Collections.unmodifiableMap(asItself(migrationParams())));
+  }
+
+  /** qits' developer as {@link #stage} leaves it, with one move in {@code state}. */
+  private void stageMigration(MigrationState state, byte[] bundle) {
+    stage();
+    var migration =
+        fixtures.migration(
+            MIGRATION, AGENT, state, TARGET, null, false, bundle,
+            Instant.parse("2026-11-20T11:00:00Z"));
+    fixtures.migrationFrom(migration.id, FROM_TARGET);
+  }
+
+  /** Grants the agent's own credential and names it as {@code authorization}. */
+  private static Map<String, String> asItself(Map<String, String> params) {
+    ContractCallers.bearer(SELF_BEARER, Fixtures.subject(Fixtures.PROJECT, "developer"), Roles.AGENT);
+    params.put("authorization", SELF_BEARER);
+    return params;
+  }
+
+  private static Map<String, String> agentParams() {
+    Map<String, String> params = new TreeMap<>();
+    params.put("project", Fixtures.PROJECT);
+    params.put("name", "developer");
+    return params;
+  }
+
+  private static Map<String, String> migrationParams() {
+    Map<String, String> params = agentParams();
+    params.put("migrationId", MIGRATION.toString());
+    return params;
   }
 
   private void stageWaitTurn() {

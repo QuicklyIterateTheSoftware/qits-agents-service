@@ -9,6 +9,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,6 +23,8 @@ import org.jboss.logging.Logger;
  * committed {@code ProjectAgentChanged} (observed where {@code control/Agents} publishes it):
  *
  * <ul>
+ *   <li>every open move to another target is taken a step ({@link AgentMigrations#step}, qits-3212),
+ *       and an agent whose lease a move holds (REQUESTED, PACKED, MOVING) is left out of the rest;
  *   <li>every RUNNING agent without a lease gets one ({@link AgentLeases#apply});
  *   <li>every RUNNING agent with one has it read ({@link AgentLeases#observe}: EXITED, FAILED and
  *       ENDED re-lease) and, while it is live, given today's trust anchors when its row froze none
@@ -43,6 +47,8 @@ public class AgentLeaseSweep {
   @Inject AgentLeases leases;
 
   @Inject AgentSpecRoll roll;
+
+  @Inject AgentMigrations migrations;
 
   @ConfigProperty(name = "qits.agents.runtime.enabled")
   boolean enabled;
@@ -121,7 +127,16 @@ public class AgentLeaseSweep {
     int observed = 0;
     int rolled = 0;
     int ended = 0;
+    Set<UUID> moving = Set.of();
+    try {
+      moving = migrations.step();
+    } catch (RuntimeException e) {
+      LOG.warn("Could not take the agents' moves a step", e);
+    }
     for (ProjectAgent agent : agents.running()) {
+      if (moving.contains(agent.id)) {
+        continue;
+      }
       try {
         if (agent.leaseId == null) {
           if (leases.apply(agent).isPresent()) {

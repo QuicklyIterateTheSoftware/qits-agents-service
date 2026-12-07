@@ -14,9 +14,11 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -75,7 +77,21 @@ class GoldenMasterRecordingTest {
       String body,
       int status,
       boolean self,
-      Map<String, String> query) {
+      Map<String, String> query,
+      String contentType,
+      boolean raw) {
+
+    Interaction(
+        String state,
+        String operationId,
+        String method,
+        String path,
+        String body,
+        int status,
+        boolean self,
+        Map<String, String> query) {
+      this(state, operationId, method, path, body, status, self, query, null, false);
+    }
 
     Interaction(
         String state,
@@ -87,7 +103,26 @@ class GoldenMasterRecordingTest {
         boolean self) {
       this(state, operationId, method, path, body, status, self, Map.of());
     }
+
+    /**
+     * The body is sent as {@code contentType} text, verbatim, rather than as JSON (qits-3212's bundle
+     * upload); the index records {@code contentType} and the text as {@code body}.
+     */
+    Interaction sending(String type) {
+      return new Interaction(state, operationId, method, path, body, status, self, query, type, raw);
+    }
+
+    /**
+     * The answer is bytes, not JSON (qits-3212's bundle): no file is written, the index records
+     * {@code "file": null} and the {@link #RAW_HEADERS} as answered, qits-projects' shape.
+     */
+    Interaction answeringBytes() {
+      return new Interaction(state, operationId, method, path, body, status, self, query, contentType, true);
+    }
   }
+
+  /** The response headers a raw answer is recorded by. */
+  static final List<String> RAW_HEADERS = List.of("Content-Type", "Content-Length");
 
   private static Interaction operator(
       String operationId, String method, String path, String body, int status) {
@@ -120,6 +155,19 @@ class GoldenMasterRecordingTest {
           + "\"model\":\"claude-opus-5-5\",\"inputTokens\":3,\"outputTokens\":20,"
           + "\"cacheCreationTokens\":100,\"cacheReadTokens\":0,"
           + "\"at\":\"2026-11-26T10:01:00Z\"}]}";
+
+  /** qits-3212: the daemon's answer on a move, the state's own {@code migrationId} expanded. */
+  static final String MIGRATION_READY =
+      "{\"migrationId\":\"{migrationId}\",\"state\":\"READY\","
+          + "\"findings\":[\"no uncommitted work\"],\"sessionId\":\"session-contract\"}";
+
+  static final String MIGRATION_RESTORED =
+      "{\"migrationId\":\"{migrationId}\",\"state\":\"RESTORED\"}";
+
+  /** qits-3212: an operator's move to the state's {@code targetId}, forced (it holds no lease). */
+  static final String MIGRATION_REQUEST = "{\"targetId\":\"{targetId}\",\"force\":true}";
+
+  static final String MIGRATION = AGENT + "/migration";
 
   static final List<Interaction> INTERACTIONS =
       List.of(
@@ -165,7 +213,67 @@ class GoldenMasterRecordingTest {
               null,
               200,
               false,
-              Map.of("since", "2026-11-25T00:00:00Z", "until", "2026-11-25T12:00:00Z")));
+              Map.of("since", "2026-11-25T00:00:00Z", "until", "2026-11-25T12:00:00Z")),
+          // qits-3212: a move to another target — the operator's request and read, the daemon's
+          // launch, upload and READY while it packs, and its download and RESTORED once moved.
+          new Interaction(
+              ProviderStates.A_RUNNING_AGENT_TO_MIGRATE,
+              "requestAgentMigration",
+              "POST",
+              MIGRATION,
+              MIGRATION_REQUEST,
+              202,
+              false),
+          new Interaction(
+              ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION,
+              "getAgentMigration",
+              "GET",
+              MIGRATION,
+              null,
+              200,
+              false),
+          new Interaction(
+              ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF,
+              "getAgentLaunch",
+              "GET",
+              AGENT + "/launch",
+              null,
+              200,
+              true),
+          new Interaction(
+                  ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF,
+                  "putAgentMigrationBundle",
+                  "PUT",
+                  MIGRATION + "/bundle",
+                  ProviderStates.BUNDLE,
+                  204,
+                  true)
+              .sending("application/octet-stream"),
+          new Interaction(
+              ProviderStates.A_RUNNING_AGENT_WITH_A_REQUESTED_MIGRATION_CALLING_AS_ITSELF,
+              "reportAgentMigration",
+              "PUT",
+              MIGRATION + "/report",
+              MIGRATION_READY,
+              200,
+              true),
+          new Interaction(
+                  ProviderStates.A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF,
+                  "getAgentMigrationBundle",
+                  "GET",
+                  MIGRATION + "/bundle",
+                  null,
+                  200,
+                  true)
+              .answeringBytes(),
+          new Interaction(
+              ProviderStates.A_RUNNING_AGENT_WITH_A_RESTORING_MIGRATION_CALLING_AS_ITSELF,
+              "reportAgentMigration",
+              "PUT",
+              MIGRATION + "/report",
+              MIGRATION_RESTORED,
+              200,
+              true));
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -226,10 +334,19 @@ class GoldenMasterRecordingTest {
         operation.putObject("headers").put("Authorization", "{authorization}");
       }
       if (interaction.body() != null) {
-        operation.set("body", JSON.readTree(interaction.body()));
+        if (interaction.contentType() != null) {
+          operation.put("contentType", interaction.contentType());
+          operation.put("body", interaction.body());
+        } else {
+          operation.set("body", JSON.readTree(interaction.body()));
+        }
       }
       operation.put("status", interaction.status());
-      boolean empty = interaction.status() == 204;
+      if (interaction.raw()) {
+        ObjectNode headers = operation.putObject("responseHeaders");
+        recorded.headers().forEach(headers::put);
+      }
+      boolean empty = interaction.status() == 204 || interaction.raw();
       if (empty) {
         operation.putNull("file");
       } else {
@@ -239,6 +356,9 @@ class GoldenMasterRecordingTest {
       frozen.set("ids", strings(recorded.freezer().idPaths()));
       frozen.set("instants", strings(recorded.freezer().instantPaths()));
       frozen.set("strings", strings(recorded.freezer().stringPaths()));
+      if (interaction.raw()) {
+        frozen.set("responseHeaders", strings(List.copyOf(recorded.headers().keySet())));
+      }
       frozen.putNull("listFilteredTo");
       if (indexOperations
               .computeIfAbsent(slug, k -> new TreeMap<>())
@@ -283,8 +403,12 @@ class GoldenMasterRecordingTest {
     }
   }
 
-  /** One interaction's frozen answer, its frozen params and what was frozen where. */
-  record Recorded(JsonNode body, ObjectNode params, Freezer freezer) {}
+  /**
+   * One interaction's frozen answer, its frozen params, what was frozen where, and — for a raw
+   * answer — the {@link #RAW_HEADERS} as answered.
+   */
+  record Recorded(
+      JsonNode body, ObjectNode params, Freezer freezer, Map<String, String> headers) {}
 
   private static Recorded record(
       Interaction interaction, ProviderStates.Setup setup, Map<String, String> committedParams)
@@ -292,11 +416,16 @@ class GoldenMasterRecordingTest {
     Map<String, String> params = setup.params();
     var request =
         given()
-            .header("Accept", "application/json")
+            .header("Accept", interaction.raw() ? "application/octet-stream" : "application/json")
             .header("Authorization", authorization(interaction, params))
             .queryParams(interaction.query());
-    if (interaction.body() != null) {
-      request = request.contentType("application/json").body(interaction.body());
+    if (interaction.body() != null && interaction.contentType() != null) {
+      request =
+          request
+              .contentType(interaction.contentType())
+              .body(interaction.body().getBytes(StandardCharsets.UTF_8));
+    } else if (interaction.body() != null) {
+      request = request.contentType("application/json").body(expandBody(interaction.body(), params));
     }
     Response response =
         request.when().request(interaction.method(), expand(interaction.path(), params));
@@ -315,9 +444,19 @@ class GoldenMasterRecordingTest {
               + ": "
               + raw);
     }
-    String type = String.valueOf(response.getContentType());
+    Map<String, String> headers = new LinkedHashMap<>();
+    if (interaction.raw()) {
+      for (String name : RAW_HEADERS) {
+        String value = response.getHeader(name);
+        if (value == null) {
+          throw new AssertionError(
+              interaction.operationId() + " in state '" + interaction.state() + "' sent no " + name);
+        }
+        headers.put(name, value);
+      }
+    }
     JsonNode body;
-    if (raw.isEmpty()) {
+    if (interaction.raw() || raw.isEmpty()) {
       body = JsonNodeFactory.instance.nullNode();
     } else {
       body = JSON.readTree(raw);
@@ -326,7 +465,7 @@ class GoldenMasterRecordingTest {
         new Freezer().seed(params, committedParams).uniqueTokens(setup.uniqueTokens());
     ObjectNode frozenParams = JsonNodeFactory.instance.objectNode();
     params.forEach((k, v) -> frozenParams.put(k, freezer.freezeParam(v)));
-    return new Recorded(freezer.freeze(body), frozenParams, freezer);
+    return new Recorded(freezer.freeze(body), frozenParams, freezer, headers);
   }
 
   private static void check(Path golden, String actual, boolean update, List<String> failures) {
@@ -349,6 +488,42 @@ class GoldenMasterRecordingTest {
     }
     m.appendTail(out);
     return out.toString();
+  }
+
+  /**
+   * A JSON request body with every string value that is exactly {@code {param}} replaced by that
+   * param's value; the index records the body unexpanded, so a consumer's pact sends the state's
+   * own value (qits-3212's {@code migrationId}, {@code targetId}).
+   */
+  private static String expandBody(String body, Map<String, String> params) throws IOException {
+    JsonNode tree = JSON.readTree(body);
+    return JSON.writeValueAsString(expandNode(tree, params));
+  }
+
+  private static JsonNode expandNode(JsonNode node, Map<String, String> params) {
+    if (node.isTextual()) {
+      Matcher m = TEMPLATE_PARAM.matcher(node.asText());
+      if (m.matches()) {
+        String value = params.get(m.group(1));
+        if (value == null) {
+          throw new IllegalStateException(
+              "Body names {" + m.group(1) + "}, which the state does not return");
+        }
+        return JsonNodeFactory.instance.textNode(value);
+      }
+      return node;
+    }
+    if (node.isObject()) {
+      ObjectNode out = JsonNodeFactory.instance.objectNode();
+      node.fields().forEachRemaining(f -> out.set(f.getKey(), expandNode(f.getValue(), params)));
+      return out;
+    }
+    if (node.isArray()) {
+      ArrayNode out = JsonNodeFactory.instance.arrayNode();
+      node.forEach(e -> out.add(expandNode(e, params)));
+      return out;
+    }
+    return node;
   }
 
   private static ArrayNode strings(List<String> values) {

@@ -37,6 +37,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       AgentsWire.ClaimDto.class,
       AgentsWire.TurnDto.class,
       AgentsWire.LaunchDto.class,
+      AgentsWire.LaunchMigration.class,
+      AgentsWire.MigrationRequest.class,
+      AgentsWire.MigrationReport.class,
+      AgentsWire.MigrationDto.class,
       AgentsWire.ReportRequest.class,
       AgentsWire.UsageReport.class,
       AgentsWire.UsageMessage.class,
@@ -83,7 +87,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       SystemLeasesApi.LeaseSpec.class,
       SystemLeasesApi.Limits.class,
       SystemLeasesApi.Lease.class,
-      SystemLeasesApi.LeaseSpecView.class
+      SystemLeasesApi.LeaseSpecView.class,
+      SystemLeasesApi.WorkVolumePurge.class
     },
     classNames = {
       "eu.wohlben.qits.eventstream.control.EventPage",

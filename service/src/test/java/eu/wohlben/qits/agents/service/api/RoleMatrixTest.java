@@ -2,6 +2,7 @@ package eu.wohlben.qits.agents.service.api;
 
 import static io.restassured.RestAssured.given;
 
+import eu.wohlben.qits.agents.service.entity.MigrationState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.support.ContractCallers;
 import eu.wohlben.qits.agents.service.support.Fixtures;
@@ -22,6 +23,11 @@ import org.junit.jupiter.api.Test;
  * desk-admin, system) and the agent itself, and refuse any other {@code qits:agent} — another
  * agent's own credential included — and the rest of the READ set 403; {@code GET /me} answers only
  * an agent's credential.
+ *
+ * <p>The move doors (qits-3212): {@code POST …/migration} admits {@code qits:admin} and {@code
+ * qits:desk-admin} only; {@code GET …/migration} the READ set; the daemon's three ({@code PUT
+ * …/migration/report}, {@code PUT …/migration/bundle}, {@code GET …/migration/bundle}) the runner
+ * set, held to self.
  */
 @QuarkusTest
 class RoleMatrixTest {
@@ -42,7 +48,10 @@ class RoleMatrixTest {
           new String[] {"GET", API + "/projects/qits/agents"},
           new String[] {"GET", AGENT},
           new String[] {"GET", AGENT + "/claims"},
-          new String[] {"GET", API + "/projects/qits/evaluation"});
+          new String[] {"GET", API + "/projects/qits/evaluation"},
+          new String[] {"GET", AGENT + "/migration"});
+
+  static final String MIGRATE = AGENT + "/migration";
 
   @Inject Fixtures fixtures;
 
@@ -55,6 +64,67 @@ class RoleMatrixTest {
     fixtures.turn(
         TURN, DEVELOPER, 2, TurnKind.RECOVERY, "carry on", Instant.parse("2026-11-20T10:00:00Z"),
         null);
+    // A finished move, so GET …/migration reads one and no daemon door finds an open one.
+    fixtures.migration(
+        UUID.fromString("3e9cad4b-0000-4000-8000-000000000001"), DEVELOPER, MigrationState.DONE,
+        null, null, true, null, Instant.parse("2026-11-20T11:00:00Z"));
+  }
+
+  /**
+   * The daemon's three move doors as {@code authorization}: admitted, each answers what an agent
+   * with no open move gets (409, 409, 404); refused, each {@code refused}.
+   */
+  private static void migrationRunnerDoors(String authorization, Integer refused) {
+    as(authorization)
+        .contentType(ContentType.JSON)
+        .body(Map.of("migrationId", UUID.randomUUID().toString(), "state", "READY"))
+        .put(MIGRATE + "/report")
+        .then()
+        .statusCode(refused == null ? 409 : refused);
+    as(authorization)
+        .contentType("application/octet-stream")
+        .body(new byte[] {1})
+        .put(MIGRATE + "/bundle")
+        .then()
+        .statusCode(refused == null ? 409 : refused);
+    as(authorization).get(MIGRATE + "/bundle").then().statusCode(refused == null ? 404 : refused);
+  }
+
+  /** {@code POST …/migration}, forced (the agents hold no lease), as {@code authorization}. */
+  private static void migrate(String authorization, String agent, int status) {
+    as(authorization)
+        .contentType(ContentType.JSON)
+        .body(Map.of("force", true))
+        .post(API + "/projects/qits/agents/" + agent + "/migration")
+        .then()
+        .statusCode(status);
+  }
+
+  @Test
+  void onlyAdminAndDeskAdminAskForAMove() {
+    for (String role : List.of(Roles.AGENT, Roles.ADMIN_AGENT, Roles.DESK, Roles.SYSTEM)) {
+      migrate(ContractCallers.caller("not-a-mover", role), "developer", 403);
+    }
+    migrate(self("developer"), "developer", 403);
+    migrate(null, "developer", 401);
+    migrate(ContractCallers.caller("a-stranger", "qits:something-else"), "developer", 403);
+    migrate(ContractCallers.caller("the-admin", Roles.ADMIN), "developer", 202);
+    migrate(ContractCallers.caller("the-desk-admin", Roles.DESK_ADMIN), "reviewer", 202);
+  }
+
+  @Test
+  void theDaemonsMoveDoorsAreTheRunnerSetHeldToSelf() {
+    migrationRunnerDoors(null, 401);
+    for (String role : List.of(Roles.ADMIN, Roles.DESK_ADMIN, Roles.SYSTEM)) {
+      migrationRunnerDoors(ContractCallers.caller("an-operator", role), null);
+    }
+    migrationRunnerDoors(self("developer"), null);
+    migrationRunnerDoors(self("reviewer"), 403);
+    migrationRunnerDoors(ContractCallers.caller("dev-qits-agent", Roles.AGENT), 403);
+    for (String role : List.of(Roles.ADMIN_AGENT, Roles.DESK)) {
+      migrationRunnerDoors(ContractCallers.caller("not-an-operator", role), 403);
+    }
+    migrationRunnerDoors(ContractCallers.caller("a-stranger", "qits:something-else"), 403);
   }
 
   static final Map<String, Object> USAGE =
