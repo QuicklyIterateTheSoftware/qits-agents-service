@@ -243,7 +243,7 @@ class MigrationApiTest {
   @Test
   void aBundleOverTheCapIs413() {
     staged(MigrationState.REQUESTED, null);
-    byte[] tooLarge = new byte[64 * 1024 * 1024 + 1];
+    byte[] tooLarge = new byte[16 * 1024 * 1024 + 1];
 
     as(self)
         .contentType("application/octet-stream")

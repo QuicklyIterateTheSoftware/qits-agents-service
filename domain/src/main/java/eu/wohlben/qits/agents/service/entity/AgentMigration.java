@@ -22,7 +22,7 @@ import org.hibernate.type.SqlTypes;
  * packed. Read and written only through {@code control/Migrations}; at most one open row per agent
  * ({@code agent_migration_open_uq}). Never deleted.
  *
- * <p>{@link #bundle} is up to {@code qits.agents.migration.bundle-max-bytes} (64 MiB) and LAZY, so
+ * <p>{@link #bundle} is up to {@code qits.agents.migration.bundle-max-bytes} (16 MiB) and LAZY, so
  * no read but the bundle door's loads it; {@link #hasBundle} answers whether one is held without
  * reading it. It is cleared when the move is DONE.
  *

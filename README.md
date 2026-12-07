@@ -214,8 +214,8 @@ the timeout goes on as PACKED with whatever bundle it uploaded instead of FAILIN
 `ALREADY_THERE`.
 
 **Config**: `qits.agents.migration.pack-timeout` (PT5M) and `qits.agents.migration.bundle-max-bytes`
-(67108864, 64 MiB). Quarkus has no per-route body limit, so `quarkus.http.limits.max-body-size` is
-raised to 80M for the whole server (default 10 MiB): a bundle just over the cap still gets the
+(16777216, 16 MiB). Quarkus has no per-route body limit, so `quarkus.http.limits.max-body-size` is
+raised to 20M for the whole server (default 10 MiB): a bundle just over the cap still gets the
 door's own 413.
 
 ## Claims and turns from qits-projects' events

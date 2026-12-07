@@ -79,7 +79,7 @@ public class MigrationResource {
   @Inject ObjectMapper json;
 
   /** The largest bundle {@code PUT …/bundle} takes; {@code quarkus.http.limits.max-body-size} is above it. */
-  @ConfigProperty(name = "qits.agents.migration.bundle-max-bytes", defaultValue = "67108864")
+  @ConfigProperty(name = "qits.agents.migration.bundle-max-bytes", defaultValue = "16777216")
   int bundleMaxBytes;
 
   @POST
@@ -202,7 +202,7 @@ public class MigrationResource {
       description = "NO_OPEN_MIGRATION, or MIGRATION_STATE_MISMATCH: the move is not REQUESTED")
   @APIResponse(
       responseCode = "413",
-      description = "Larger than qits.agents.migration.bundle-max-bytes (64 MiB)")
+      description = "Larger than qits.agents.migration.bundle-max-bytes (16 MiB)")
   public void putBundle(
       @PathParam("project") String project,
       @PathParam("name") String name,

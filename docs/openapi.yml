@@ -760,7 +760,7 @@ paths:
           description: "NO_OPEN_MIGRATION, or MIGRATION_STATE_MISMATCH: the move is\
             \ not REQUESTED"
         "413":
-          description: Larger than qits.agents.migration.bundle-max-bytes (64 MiB)
+          description: Larger than qits.agents.migration.bundle-max-bytes (16 MiB)
         "401":
           description: Not Authorized
       tags:
