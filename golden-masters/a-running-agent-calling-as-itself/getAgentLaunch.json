@@ -9,5 +9,6 @@
   "sessionId": "session-contract",
   "token": "qits_tok_contract-developer",
   "tokenSubject": "tok-project-agent-qits-developer",
-  "disabledPlugins": []
+  "disabledPlugins": [],
+  "migration": null
 }

@@ -1,0 +1,17 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "state": "PACKED",
+  "pinTargetId": "00000000-0000-4000-8000-000000000002",
+  "avoidTargetId": null,
+  "fromTargetId": "00000000-0000-4000-8000-000000000003",
+  "force": false,
+  "findings": [
+    "no uncommitted work"
+  ],
+  "detail": null,
+  "bundleSessionId": "session-contract",
+  "hasBundle": true,
+  "requestedBy": "an-operator",
+  "requestedAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-01T00:00:00Z"
+}

@@ -86,7 +86,7 @@ and writes rows only through `control/Agents`, never moves a generation and neve
 - **`AgentLeases.observe`**: `GET …/leases/{id}`; EXITED or FAILED is ended and asked for again,
   ENDED or gone is forgotten and asked for again.
 - **`AgentLeases.end`**: `DELETE …/leases/{id}`, then `lease_id` cleared. The work volume is never
-  touched; the AGENT policy keeps it.
+  touched; the AGENT policy keeps it. Only a move purges it (Migration, below).
 - **`AgentSpecRoll`**: a live lease whose `specHash` is not `AgentSpecs.hash(compose(agent))` gets
   `PUT …/leases/{id}/spec`; the container restarts on the same volume and the daemon resumes the same
   generation. qits-system hashes the spec it is sent exactly as `AgentSpecs.hash` does (sha256 of
@@ -116,7 +116,7 @@ spec naming one.
 
 ## The data
 
-`domain/src/main/resources/db/agents/migration/V1__agents.sql` to `V4__evaluation.sql`, schema
+`domain/src/main/resources/db/agents/migration/V1__agents.sql` to `V7__agent_migration.sql`, schema
 `agents`, diagram in `docs/database/`:
 
 - `agent` — one declared agent: its declaration (`description`, `brief`, `recovery_prompt`,
@@ -130,6 +130,8 @@ spec naming one.
 - `agent_turn` — the agent's inbox: RECOVERY (from the reconcile), ASSIGNED and COMMENTED (from
   qits-projects' events, keyed by `source_event_id`), acknowledged by `delivered_at`.
 - `eval_*` (V4) — the evaluation ledger, below: raw facts only, every row keyed by its source.
+- `agent_migration` (V7) — an agent's moves to another execution target (Migration, above): state,
+  placement, the daemon's findings and its packed `bundle` (bytea, LAZY); at most one open per agent.
 
 ## The doors (`/agents/api`)
 
@@ -157,6 +159,64 @@ spec naming one.
 
 The token value is served by `launch` and nowhere else; besides that door it leaves this service
 only in the agent's own lease spec, to qits-system.
+
+## Migration: moving an agent to another execution target (qits-3212)
+
+qits-system places an AGENT lease on the target that holds its work volume (`agent-<agentId>`), so
+an agent stays where it first ran until its volume is gone. A move (`agent_migration`, V7, read and
+written only by `control/Migrations`; stepped by `runtime/AgentMigrations` from every
+`AgentLeaseSweep` pass) lets the daemon check and pack the agent's state, ends the lease, purges the
+volume and asks for a new lease pinned to (or avoiding) a target, where the daemon restores it.
+
+| Door (`…/agents/{name}/migration`) | Answer | Roles |
+|---|---|---|
+| `POST` `{targetId?, force?}` (body may be absent) | 202 `MigrationDto`, REQUESTED; 404 unknown agent; 409 below; 503 qits-system unreachable | `qits:admin`, `qits:desk-admin` only |
+| `GET` | the newest `MigrationDto` (by `requestedAt`); 404 none | read |
+| `PUT /report` `{migrationId, state: READY\|REFUSED\|RESTORED, findings?, sessionId?}` | 200 `MigrationDto`; 400 no id or another state; 409 not the open move, or a state that does not fit | runner |
+| `PUT /bundle` (`application/octet-stream`) | 204; stored on the REQUESTED move (a second replaces it); 400 empty; 409 no REQUESTED move; 413 over the cap | runner |
+| `GET /bundle` (`application/octet-stream`) | the open move's bundle; 404 none | runner |
+
+`MigrationDto` is `id, state, pinTargetId, avoidTargetId, fromTargetId, force, findings,
+detail, bundleSessionId, hasBundle, requestedBy, requestedAt, updatedAt` — never the bytes.
+`launch` carries `migration: {id, state, force}` for the open move, else null.
+
+**The request.** The agent's lease is read: its target is `fromTargetId`, and `avoidTargetId` when
+no `targetId` is named (`targetId` becomes `pinTargetId`). Every 409 starts its `error` text with a
+code: `AGENT_RETIRED`, `MIGRATION_IN_PROGRESS` (an open move exists; at most one per agent, by a
+partial unique index), `ALREADY_THERE` (`targetId` is the RUNNING lease's target), `AGENT_BUSY`
+(reported BUSY) and `AGENT_NOT_RUNNING` (no lease, or not RUNNING: no daemon to check and pack);
+the daemon doors answer `NO_OPEN_MIGRATION` and `MIGRATION_STATE_MISMATCH`. A request, a REFUSED,
+a FAILED and a DONE publish `ProjectAgentChanged`, so the daemon reads `launch` at once.
+
+**The states**, one step per sweep, each restart-safe (the row moves only from the state it was
+read in; every outbound call is idempotent):
+
+- **REQUESTED** — the daemon checks and packs (`PUT /bundle`), then reports READY (→ PACKED,
+  `sessionId` kept as `bundleSessionId` when a bundle is held) or REFUSED (→ REFUSED, final, the
+  lease untouched). No answer within `qits.agents.migration.pack-timeout` (PT5M) → FAILED `the
+  daemon did not answer`.
+- **PACKED** — the lease is ended (`DELETE /system/api/leases/{id}`) and read until ENDED or gone,
+  then forgotten; the volume is purged (`DELETE /system/api/work-volumes/agent-<agentId>`; 404 is
+  as good, 409 `WORK_VOLUME_IN_USE` is asked again next sweep) → MOVING.
+- **MOVING** — the new lease is asked for as `AgentLeases.apply` asks (spec, trust anchors,
+  `LEASE_EXISTS` adoption) plus `pinTargetId`/`avoidTargetId` → RESTORING. It may sit QUEUED while
+  qits-system finishes the purge.
+- **RESTORING** — the ordinary runtime resumes (a failed container is re-leased with the same
+  placement); the daemon fetches `GET /bundle`, restores and reports RESTORED → **DONE**, the
+  bundle dropped. No timeout.
+
+While a move is REQUESTED, PACKED or MOVING the runtime neither asks for, observes, re-asks nor
+rolls the agent's lease. A RETIRED agent's open move FAILS.
+
+**`force`** skips the `AGENT_BUSY` and `AGENT_NOT_RUNNING` checks; a forced move with no RUNNING
+lease is PACKED at once (nothing checked or packed), and one whose daemon does not answer within
+the timeout goes on as PACKED with whatever bundle it uploaded instead of FAILING. It never skips
+`ALREADY_THERE`.
+
+**Config**: `qits.agents.migration.pack-timeout` (PT5M) and `qits.agents.migration.bundle-max-bytes`
+(67108864, 64 MiB). Quarkus has no per-route body limit, so `quarkus.http.limits.max-body-size` is
+raised to 80M for the whole server (default 10 MiB): a bundle just over the cap still gets the
+door's own 413.
 
 ## Claims and turns from qits-projects' events
 
@@ -228,8 +288,9 @@ overhead (usage with no item) counts in its `tokensPerVerified`.
 |---|---|
 | `ProjectAgentChanged` | `projectId, projectSlug, agentName, generation, desiredState, reportedState, declarationHash, changedAt` |
 
-Published on a new agent, a generation change, a desired-state change and every report that
-changes `reported_state`. The agent's name is `agentName`, never `name`: that is `QitsEvent.name()`,
+Published on a new agent, a generation change, a desired-state change, every report that
+changes `reported_state`, and a move to another target requested, REFUSED, FAILED or DONE
+(qits-3212; the payload is the row as it stands). The agent's name is `agentName`, never `name`: that is `QitsEvent.name()`,
 the event's own name. `eventId` and `occurredAt` ride the envelope. `projectId` is the project's
 slug (qits-2954); events published before 2026-12 carry its UUID there, and readers take either
 form. `projectSlug` repeats the slug.

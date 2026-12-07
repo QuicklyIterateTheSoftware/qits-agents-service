@@ -310,6 +310,41 @@
       ]
     },
     {
+      "name": "a running agent to migrate",
+      "slug": "a-running-agent-to-migrate",
+      "params": {
+        "name": "developer",
+        "project": "qits",
+        "targetId": "00000000-0000-4000-8000-000000000001"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "requestAgentMigration",
+          "method": "POST",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration",
+          "body": {
+            "targetId": "{targetId}",
+            "force": true
+          },
+          "status": 202,
+          "file": "a-running-agent-to-migrate/requestAgentMigration.json",
+          "frozen": {
+            "ids": [
+              "$.id",
+              "$.pinTargetId"
+            ],
+            "instants": [
+              "$.requestedAt",
+              "$.updatedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "a running agent with a pending wait turn",
       "slug": "a-running-agent-with-a-pending-wait-turn",
       "params": {
@@ -370,6 +405,183 @@
             "strings": [
               "$[*].text"
             ],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "a running agent with a requested migration",
+      "slug": "a-running-agent-with-a-requested-migration",
+      "params": {
+        "migrationId": "00000000-0000-4000-8000-000000000001",
+        "name": "developer",
+        "project": "qits"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "getAgentMigration",
+          "method": "GET",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration",
+          "status": 200,
+          "file": "a-running-agent-with-a-requested-migration/getAgentMigration.json",
+          "frozen": {
+            "ids": [
+              "$.id",
+              "$.pinTargetId",
+              "$.fromTargetId"
+            ],
+            "instants": [
+              "$.requestedAt",
+              "$.updatedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "a running agent with a requested migration calling as itself",
+      "slug": "a-running-agent-with-a-requested-migration-calling-as-itself",
+      "params": {
+        "authorization": "Bearer qits_tok_contract-developer",
+        "migrationId": "00000000-0000-4000-8000-000000000001",
+        "name": "developer",
+        "project": "qits"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "getAgentLaunch",
+          "method": "GET",
+          "path": "/agents/api/projects/{project}/agents/{name}/launch",
+          "headers": {
+            "Authorization": "{authorization}"
+          },
+          "status": 200,
+          "file": "a-running-agent-with-a-requested-migration-calling-as-itself/getAgentLaunch.json",
+          "frozen": {
+            "ids": [
+              "$.projectId",
+              "$.migration.id"
+            ],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "putAgentMigrationBundle",
+          "method": "PUT",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration/bundle",
+          "headers": {
+            "Authorization": "{authorization}"
+          },
+          "contentType": "application/octet-stream",
+          "body": "contract-bundle\n",
+          "status": 204,
+          "file": null,
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "reportAgentMigration",
+          "method": "PUT",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration/report",
+          "headers": {
+            "Authorization": "{authorization}"
+          },
+          "body": {
+            "migrationId": "{migrationId}",
+            "state": "READY",
+            "findings": [
+              "no uncommitted work"
+            ],
+            "sessionId": "session-contract"
+          },
+          "status": 200,
+          "file": "a-running-agent-with-a-requested-migration-calling-as-itself/reportAgentMigration.json",
+          "frozen": {
+            "ids": [
+              "$.id",
+              "$.pinTargetId",
+              "$.fromTargetId"
+            ],
+            "instants": [
+              "$.requestedAt",
+              "$.updatedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "a running agent with a restoring migration calling as itself",
+      "slug": "a-running-agent-with-a-restoring-migration-calling-as-itself",
+      "params": {
+        "authorization": "Bearer qits_tok_contract-developer",
+        "migrationId": "00000000-0000-4000-8000-000000000001",
+        "name": "developer",
+        "project": "qits"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "getAgentMigrationBundle",
+          "method": "GET",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration/bundle",
+          "headers": {
+            "Authorization": "{authorization}"
+          },
+          "status": 200,
+          "responseHeaders": {
+            "Content-Type": "application/octet-stream",
+            "Content-Length": "16"
+          },
+          "file": null,
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "responseHeaders": [
+              "Content-Type",
+              "Content-Length"
+            ],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "reportAgentMigration",
+          "method": "PUT",
+          "path": "/agents/api/projects/{project}/agents/{name}/migration/report",
+          "headers": {
+            "Authorization": "{authorization}"
+          },
+          "body": {
+            "migrationId": "{migrationId}",
+            "state": "RESTORED"
+          },
+          "status": 200,
+          "file": "a-running-agent-with-a-restoring-migration-calling-as-itself/reportAgentMigration.json",
+          "frozen": {
+            "ids": [
+              "$.id",
+              "$.pinTargetId",
+              "$.fromTargetId"
+            ],
+            "instants": [
+              "$.requestedAt",
+              "$.updatedAt"
+            ],
+            "strings": [],
             "listFilteredTo": null
           }
         }

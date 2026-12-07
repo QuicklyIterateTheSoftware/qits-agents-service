@@ -1,0 +1,15 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "state": "REQUESTED",
+  "pinTargetId": "00000000-0000-4000-8000-000000000001",
+  "avoidTargetId": null,
+  "fromTargetId": null,
+  "force": true,
+  "findings": [],
+  "detail": null,
+  "bundleSessionId": null,
+  "hasBundle": false,
+  "requestedBy": "operator",
+  "requestedAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-01T00:00:00Z"
+}

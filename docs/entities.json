@@ -73,6 +73,68 @@
       ]
     },
     {
+      "entity" : "eu.wohlben.qits.agents.service.entity.AgentMigration",
+      "table" : "agent_migration",
+      "marking" : "domain",
+      "reason" : null,
+      "projectionOf" : null,
+      "knownGap" : null,
+      "dtos" : [
+        {
+          "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchDto",
+          "kind" : "factory",
+          "via" : null,
+          "site" : "LaunchDto.of(ProjectAgent, AgentMigration)"
+        },
+        {
+          "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchMigration",
+          "kind" : "factory",
+          "via" : null,
+          "site" : "LaunchMigration.of(AgentMigration)"
+        },
+        {
+          "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "factory",
+          "via" : null,
+          "site" : "MigrationDto.of(AgentMigration)"
+        }
+      ],
+      "operations" : [
+        {
+          "operationId" : "getAgentLaunch",
+          "method" : "GET",
+          "path" : "/projects/{project}/agents/{name}/launch",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "getAgentMigration",
+          "method" : "GET",
+          "path" : "/projects/{project}/agents/{name}/migration",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "reportAgentMigration",
+          "method" : "PUT",
+          "path" : "/projects/{project}/agents/{name}/migration/report",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "requestAgentMigration",
+          "method" : "POST",
+          "path" : "/projects/{project}/agents/{name}/migration",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "body",
+          "cardinality" : "single"
+        }
+      ]
+    },
+    {
       "entity" : "eu.wohlben.qits.agents.service.entity.AgentTurn",
       "table" : "agent_turn",
       "marking" : "domain",
@@ -774,13 +836,25 @@
           "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchDto",
           "kind" : "factory",
           "via" : null,
-          "site" : "LaunchDto.of(ProjectAgent)"
+          "site" : "LaunchDto.of(ProjectAgent, AgentMigration)"
+        },
+        {
+          "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchMigration",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.agents.service.api.AgentsWire$LaunchDto",
+          "site" : "LaunchDto.migration()"
         },
         {
           "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$MeDto",
           "kind" : "factory",
           "via" : null,
           "site" : "MeDto.of(ProjectAgent)"
+        },
+        {
+          "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "MigrationResource.get(String, String)"
         },
         {
           "type" : "eu.wohlben.qits.agents.service.api.AgentsWire$TurnDto",
@@ -855,6 +929,14 @@
           "cardinality" : "single"
         },
         {
+          "operationId" : "getAgentMigration",
+          "method" : "GET",
+          "path" : "/projects/{project}/agents/{name}/migration",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "getEvaluation",
           "method" : "GET",
           "path" : "/projects/{project}/evaluation",
@@ -899,6 +981,22 @@
           "method" : "POST",
           "path" : "/projects/{project}/agents/{name}/usage",
           "dto" : "eu.wohlben.qits.agents.service.control.EvaluationLedger$UsageMessage",
+          "kind" : "body",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "reportAgentMigration",
+          "method" : "PUT",
+          "path" : "/projects/{project}/agents/{name}/migration/report",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "requestAgentMigration",
+          "method" : "POST",
+          "path" : "/projects/{project}/agents/{name}/migration",
+          "dto" : "eu.wohlben.qits.agents.service.api.AgentsWire$MigrationDto",
           "kind" : "body",
           "cardinality" : "single"
         }

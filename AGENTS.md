@@ -31,7 +31,9 @@ qits-maintenance's bumps — never by hand.
   (`AgentLeases`, `AgentLeaseSweep`, `AgentSpecs`, `AgentSpecRoll`, the REST client `SystemLeasesApi`
   behind `SystemLeasesClient`). It reads and writes agents through `control/Agents` (`running()`,
   `byId()`, `retiredWithLease()`, `storeLease()`, `clearLease()`), never publishes
-  `ProjectAgentChanged` itself and never moves a generation or queues a turn. It sits outside
+  `ProjectAgentChanged` itself and never moves a generation or queues a turn. `AgentMigrations`
+  (qits-3212) moves an agent to another target: `request` behind `api/MigrationResource`, `step`
+  from every sweep, over `control/Migrations` (the one reader/writer of `agent_migration`). It sits outside
   `eu.wohlben.qits.agents.service`, so every ArchUnit sweep here (`ArchRulesTest`,
   `EntityExposureTest`, `OutboundCallGuardTest`) names both packages.
 
@@ -54,6 +56,12 @@ qits-maintenance's bumps — never by hand.
   (`control/Evaluation.compute`) is a pure function over the rows, tested in memory
   (`EvaluationReportTest`). Redelivery is idempotent by a read first, never by catching the unique
   index's violation (which would poison the claiming transaction).
+- **A move (qits-3212) owns the agent's lease while REQUESTED, PACKED or MOVING**: the sweep skips
+  those agents and `AgentLeases.apply(agent)` holds off; only `AgentLeases.apply(agent, Placement)`
+  asks for them. A RESTORING move's placement rides every re-lease. A step never sleeps: one move per
+  state per sweep, `Migrations.move(id, from, to, …)` writes only from the state it read, so a step
+  repeated after a crash converges. The bundle column is LAZY; read `hasBundle` (a `@Formula`), never
+  `bundle`, outside the bundle door. Refusals are 409 `CODE: why` (`AgentsException.conflict(code, …)`).
 - **The reconcile is idempotent**: an unchanged roster writes nothing, not even `updated_at`
   (`RosterReconcileTest.anUnchangedRosterWritesNothingAtAll`). qits-idp and qits-projects are
   called outside a row's transaction; a failure is retried by the next run.
@@ -93,7 +101,7 @@ Every one of these compares by default and fails with a diff; `-Dgolden.update=t
 | `golden-masters/**` | `contracts/GoldenMasterRecordingTest` |
 | `pacts/*_qits-idp-service.json` | `contracts/consumer/IdpPactTest` (rows run by `IdpTokenMintPactTest`, `IdpTokensPactTest`) |
 | `pacts/*_qits-projects-service.json` | `contracts/consumer/ProjectsPactTest` |
-| `pacts/*_qits-system-service.json` | `contracts/consumer/SystemPactTest` |
+| `pacts/*_qits-system-service.json` | `contracts/consumer/SystemPactTest` (`purgeWorkVolume` needs qits-system golden masters carrying `an unused agent work volume`, qits-3212) |
 | `pacts/*_qits-events-service.json` | `EventstreamPactTest` |
 | `docs/database/agents.md` | `qits database diagram` (below) |
 
@@ -102,6 +110,11 @@ The entity diagram:
     ./mvnw -q -Dmaven.test.skip=true test-compile dependency:build-classpath \
       -Dmdep.outputFile=target/qits-classpath.txt -DincludeScope=runtime
     qits database diagram
+
+A binary door records as qits-artifacts' and qits-projects' do: `.sending(contentType)` puts
+`contentType` and the text `body` in the index; `.answeringBytes()` records `"file": null` with
+`responseHeaders` (`Content-Type`, `Content-Length`). A JSON body's string value that is exactly
+`{param}` is expanded from the state's params and recorded unexpanded.
 
 A new door needs a golden master in the same commit: the release gate fails any operation of
 `docs/openapi.yml` that `golden-masters/index.json` does not cover. A new provider state needs its

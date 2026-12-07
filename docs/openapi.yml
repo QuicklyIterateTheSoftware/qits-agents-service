@@ -193,6 +193,17 @@ components:
           type: array
           items:
             type: string
+        migration:
+          $ref: "#/components/schemas/LaunchMigration"
+    LaunchMigration:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        state:
+          type: string
+        force:
+          type: boolean
     MeDto:
       type: object
       properties:
@@ -205,6 +216,57 @@ components:
         generation:
           type: integer
           format: int32
+    MigrationDto:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        state:
+          type: string
+        pinTargetId:
+          $ref: "#/components/schemas/UUID"
+        avoidTargetId:
+          $ref: "#/components/schemas/UUID"
+        fromTargetId:
+          $ref: "#/components/schemas/UUID"
+        force:
+          type: boolean
+        findings:
+          type: array
+          items:
+            type: string
+        detail:
+          type: string
+        bundleSessionId:
+          type: string
+        hasBundle:
+          type: boolean
+        requestedBy:
+          type: string
+        requestedAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+    MigrationReport:
+      type: object
+      properties:
+        migrationId:
+          $ref: "#/components/schemas/UUID"
+        state:
+          type: string
+        findings:
+          type: array
+          items:
+            type: string
+        sessionId:
+          type: string
+    MigrationRequest:
+      type: object
+      properties:
+        targetId:
+          $ref: "#/components/schemas/UUID"
+        force:
+          type: boolean
     ModelDto:
       type: object
       properties:
@@ -554,7 +616,8 @@ paths:
           type: string
       responses:
         "200":
-          description: The launch
+          description: "The launch; `migration` is the agent's open move to another\
+            \ target, or null"
           content:
             application/json:
               schema:
@@ -569,6 +632,219 @@ paths:
           description: Not Authorized
       tags:
       - Agents Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:desk-admin
+        - qits:system
+        - qits:agent
+  /agents/api/projects/{project}/agents/{name}/migration:
+    post:
+      summary: Move the agent to another execution target
+      operationId: requestAgentMigration
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: "Absent or empty: anywhere but where the agent runs, not forced"
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrationRequest"
+        required: false
+      responses:
+        "202":
+          description: "The move, REQUESTED"
+        "400":
+          description: A body that is not a MigrationRequest
+        "403":
+          description: Neither qits:admin nor qits:desk-admin
+        "404":
+          description: The project declares no such agent
+        "409":
+          description: "AGENT_RETIRED, MIGRATION_IN_PROGRESS, ALREADY_THERE, and unless\
+            \ forced AGENT_BUSY or AGENT_NOT_RUNNING; the code starts the error text"
+        "503":
+          description: qits-system could not be asked for the lease
+        "401":
+          description: Not Authorized
+      tags:
+      - Migration Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:desk-admin
+    get:
+      summary: The agent's newest move
+      operationId: getAgentMigration
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The move
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationDto"
+        "404":
+          description: "The project declares no such agent, or the agent was never\
+            \ moved"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Migration Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:admin-agent
+        - qits:desk-admin
+        - qits:desk
+        - qits:agent
+        - qits:system
+  /agents/api/projects/{project}/agents/{name}/migration/bundle:
+    put:
+      summary: "The agent's packed state, for its REQUESTED move"
+      operationId: putAgentMigrationBundle
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Content-Length
+        in: header
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+        required: true
+      responses:
+        "204":
+          description: Stored; a second upload replaces the first
+        "400":
+          description: An empty body
+        "403":
+          description: Another agent's credential
+        "404":
+          description: The project declares no such agent
+        "409":
+          description: "NO_OPEN_MIGRATION, or MIGRATION_STATE_MISMATCH: the move is\
+            \ not REQUESTED"
+        "413":
+          description: Larger than qits.agents.migration.bundle-max-bytes (64 MiB)
+        "401":
+          description: Not Authorized
+      tags:
+      - Migration Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:desk-admin
+        - qits:system
+        - qits:agent
+    get:
+      summary: "The packed state of the agent's open move, to restore"
+      operationId: getAgentMigrationBundle
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The bundle's bytes
+          content:
+            application/octet-stream: {}
+        "403":
+          description: Another agent's credential
+        "404":
+          description: "No such agent, no open move, or the move holds no bundle"
+        "401":
+          description: Not Authorized
+      tags:
+      - Migration Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:desk-admin
+        - qits:system
+        - qits:agent
+  /agents/api/projects/{project}/agents/{name}/migration/report:
+    put:
+      summary: The daemon's answer on the agent's open move
+      operationId: reportAgentMigration
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrationReport"
+        required: true
+      responses:
+        "200":
+          description: "The move, as the report left it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationDto"
+        "400":
+          description: "No migrationId, or a state that is not READY, REFUSED or RESTORED"
+        "403":
+          description: Another agent's credential
+        "404":
+          description: The project declares no such agent
+        "409":
+          description: "NO_OPEN_MIGRATION: not the agent's open move; MIGRATION_STATE_MISMATCH:\
+            \ READY and REFUSED fit a REQUESTED move, RESTORED a RESTORING one"
+        "401":
+          description: Not Authorized
+      tags:
+      - Migration Resource
       security:
       - SecurityScheme:
         - qits:admin

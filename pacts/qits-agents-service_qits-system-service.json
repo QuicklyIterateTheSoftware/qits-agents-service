@@ -403,7 +403,8 @@
               "image": "registry.qits.wohlben.eu/qits/agent:2026.1"
             },
             "specHash": "spec-hash-1",
-            "state": "RUNNING"
+            "state": "RUNNING",
+            "targetId": "00000000-0000-4000-8000-000000000001"
           },
           "contentType": "application/json",
           "encoded": false
@@ -447,6 +448,15 @@
                   "match": "type"
                 }
               ]
+            },
+            "$.targetId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
             }
           },
           "header": {
@@ -462,6 +472,109 @@
           }
         },
         "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "comments": {
+        "references": {
+          "qits-call": {
+            "app": "qits-system-service",
+            "operationId": "purgeWorkVolume"
+          },
+          "qits-trigger": {
+            "app": "qits-agents-service",
+            "kind": "schedule",
+            "schedule": "AgentMigrations.step"
+          }
+        }
+      },
+      "description": "AgentMigrations.step: purgeWorkVolume",
+      "key": "f9d55c1f",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "an unused agent work volume",
+          "params": {
+            "authorization": "Bearer qits_tok_contract-qits-agents",
+            "leaseId": "00000000-0000-4000-8000-000000000002",
+            "ownerApp": "qits-agents",
+            "ownerRef": "00000000-0000-4000-8000-000000000003",
+            "targetId": "00000000-0000-4000-8000-000000000001",
+            "workKey": "agent-00000000-0000-4000-8000-000000000003"
+          }
+        }
+      ],
+      "request": {
+        "generators": {
+          "header": {
+            "Authorization": {
+              "dataType": "RAW",
+              "expression": "${authorization}",
+              "type": "ProviderState"
+            }
+          },
+          "path": {
+            "dataType": "RAW",
+            "expression": "/system/api/work-volumes/${workKey}",
+            "type": "ProviderState"
+          }
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer qits_tok_contract-qits-agents"
+          ]
+        },
+        "method": "DELETE",
+        "path": "/system/api/work-volumes/agent-00000000-0000-4000-8000-000000000003"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "targetId": "00000000-0000-4000-8000-000000000001",
+            "workKey": "agent-00000000-0000-4000-8000-000000000003"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.targetId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.workKey": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json.*"
+                }
+              ]
+            }
+          }
+        },
+        "status": 202
       },
       "type": "Synchronous/HTTP"
     },
