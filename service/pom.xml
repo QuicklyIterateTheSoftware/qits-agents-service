@@ -21,13 +21,6 @@
             <artifactId>qits-agents-domain</artifactId>
         </dependency>
         <dependency>
-            <!-- The qits project's roster, found by ServiceLoader at boot (RosterReconcile). Compile
-                 scope: the roster jar IS what this service deploys; a roster release is a release
-                 of this service. -->
-            <groupId>${project.groupId}</groupId>
-            <artifactId>qits-agents-roster</artifactId>
-        </dependency>
-        <dependency>
             <!-- AgentImage.VERSION: the `qits/agent` tag every AGENT lease runs (runtime/AgentSpecs). -->
             <groupId>${project.groupId}</groupId>
             <artifactId>qits-agents-daemon-protocol</artifactId>

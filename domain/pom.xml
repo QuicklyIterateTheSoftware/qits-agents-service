@@ -9,7 +9,8 @@
         <version>2026.1207.152427</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
-    <!-- The domain: agent, agent_claim and agent_turn, their Flyway lineage, the roster reconcile,
+    <!-- The domain: agent, agent_claim and agent_turn, their Flyway lineage, the roster files
+         (agents/<project>.yml, read and hashed by the roster package), the roster reconcile,
          the agent reads (Agents) and the one place ProjectAgentChanged is published from. It owns
          its own named datasource and persistence unit (META-INF/microprofile-config.properties).
          Internal, not published: `service` builds it from source.
@@ -60,9 +61,10 @@
             <artifactId>qits-eventstream</artifactId>
         </dependency>
         <dependency>
-            <!-- AgentRosters (load, validate) and AgentRosterDocument (the declaration hash). -->
-            <groupId>${project.groupId}</groupId>
-            <artifactId>qits-agents-contract</artifactId>
+            <!-- Reads the roster files, agents/<project>.yml (roster/RosterFiles), with its
+                 SafeConstructor. Version is managed by the Quarkus BOM. -->
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
         </dependency>
         <dependency>
             <!-- Pure unit tests only: every database-backed test lives in `service`, whose test

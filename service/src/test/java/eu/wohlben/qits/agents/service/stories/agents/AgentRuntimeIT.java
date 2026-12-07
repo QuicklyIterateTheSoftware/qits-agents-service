@@ -281,8 +281,8 @@ public class AgentRuntimeIT {
 
   /**
    * The packaged artifact carries its roster. The JVM suites cannot see this: the native image
-   * finds {@code AgentRoster} providers only when the service loader is registered for it, and
-   * 2026.1123.194720 shipped without one ("agent rosters on the classpath: []").
+   * holds {@code agents/qits.yml} only when {@code quarkus.native.resources.includes} names it.
+   * 2026.1123.194720 shipped without its roster ("agent rosters on the classpath: []").
    */
   @Test
   @Order(3)

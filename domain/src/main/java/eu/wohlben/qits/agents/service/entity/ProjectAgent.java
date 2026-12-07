@@ -14,11 +14,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * One declared agent of a project's roster ({@code agent}): what its declaration says, which
- * generation of it should run, what the runtime last reported, and its credential.
+ * One declared agent of a project's roster file, {@code agents/<project>.yml} ({@code agent}): what
+ * its entry says, which generation of it should run, what the runtime last reported, and its
+ * credential.
  *
- * <p>{@code generation} is 1 at first sight and moves by one exactly when the declaration's hash
- * ({@code AgentRosterDocument.hash}) changes, or when a RETIRED agent is declared again. A row is
+ * <p>{@code generation} is 1 at first sight and moves by one exactly when the entry's hash ({@code
+ * AgentRosterDocument.hash}, the SHA-256 of its canonical JSON) changes, or when a RETIRED agent is declared again. A row is
  * never deleted: an agent its roster no longer declares is RETIRED, its token revoked, and its
  * claims and turns stay for the record.
  *
@@ -26,7 +27,7 @@ import org.hibernate.type.SqlTypes;
  * never served by any other door.
  *
  * <p><b>Uncaused.</b> The roster reconcile writes the declaration (its cause is a release of this
- * service), and the runtime writes the report (its caller is on the door's log line).
+ * service, which carries the roster files), and the runtime writes the report (its caller is on the door's log line).
  */
 @Entity
 @Table(name = "agent")
