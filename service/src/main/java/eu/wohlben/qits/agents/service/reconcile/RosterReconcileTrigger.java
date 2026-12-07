@@ -8,8 +8,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Re-runs the roster reconcile every {@code qits.agents.roster-reconcile-interval}. The boot run is
- * the one that matters — a roster changes only with a release of this service — and this one heals
- * a boot that could not reach qits-projects or qits-idp. The reconcile is idempotent, so a run over
+ * the one that matters. A roster file is part of this service, so it changes only with a release.
+ * This run heals a boot that could not reach qits-projects or qits-idp. The reconcile is idempotent, so a run over
  * an unchanged roster writes nothing. Off with the boot run ({@code
  * qits.agents.roster-reconcile-at-boot=false}).
  */

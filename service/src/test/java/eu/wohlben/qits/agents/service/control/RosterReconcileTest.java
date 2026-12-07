@@ -7,11 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.wohlben.qits.agents.contract.Agent;
-import eu.wohlben.qits.agents.contract.AgentDeclaration;
-import eu.wohlben.qits.agents.contract.AgentRoster;
-import eu.wohlben.qits.agents.contract.AgentRosterDocument;
-import eu.wohlben.qits.agents.contract.InvalidAgentRosterException;
 import eu.wohlben.qits.agents.service.entity.AgentClaim;
 import eu.wohlben.qits.agents.service.entity.AgentTurn;
 import eu.wohlben.qits.agents.service.entity.DesiredState;
@@ -19,6 +14,10 @@ import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
+import eu.wohlben.qits.agents.service.roster.Agent;
+import eu.wohlben.qits.agents.service.roster.AgentRoster;
+import eu.wohlben.qits.agents.service.roster.AgentRosterDocument;
+import eu.wohlben.qits.agents.service.roster.InvalidAgentRosterException;
 import eu.wohlben.qits.agents.service.support.Fixtures;
 import eu.wohlben.qits.agents.service.support.LedgerRows;
 import eu.wohlben.qits.agents.service.support.StubCredentials;
@@ -43,16 +42,15 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class RosterReconcileTest {
 
-  record Roster(String project, List<AgentDeclaration> agents) implements AgentRoster {}
-
-  static final AgentDeclaration DEVELOPER =
+  static final Agent DEVELOPER =
       Agent.builder()
+          .name("developer")
           .description("Develops qits work items.")
           .brief("You develop.")
           .recoveryPrompt("You were restarted.")
           .build();
 
-  static final AgentDeclaration REVIEWER =
+  static final Agent REVIEWER =
       Agent.builder()
           .name("reviewer")
           .description("Reviews.")
@@ -82,8 +80,8 @@ class RosterReconcileTest {
     idp = Fixtures.credentials(new StubCredentials());
   }
 
-  private static Roster qits(AgentDeclaration... agents) {
-    return new Roster("qits", List.of(agents));
+  private static AgentRoster qits(Agent... agents) {
+    return new AgentRoster("qits", List.of(agents));
   }
 
   private List<ProjectAgentChanged> changed() {
@@ -99,8 +97,9 @@ class RosterReconcileTest {
     reconcile.reconcile(List.of(qits(DEVELOPER)));
     assertEquals(0, row("developer").disabledPlugins.length, "none declared, none stored");
 
-    AgentDeclaration withoutLsp =
+    Agent withoutLsp =
         Agent.builder()
+            .name("developer")
             .description("Develops qits work items.")
             .brief("You develop.")
             .recoveryPrompt("You were restarted.")
@@ -337,8 +336,9 @@ class RosterReconcileTest {
     reconcile.reconcile(List.of(qits(DEVELOPER)));
     UUID token = row("developer").tokenId;
     events.clear();
-    AgentDeclaration rewritten =
+    Agent rewritten =
         Agent.builder()
+            .name("developer")
             .description("Develops qits work items.")
             .brief("You develop, and you name the assignee rule.")
             .recoveryPrompt("You were restarted; read your claims.")
@@ -418,7 +418,7 @@ class RosterReconcileTest {
   @Test
   void aRosterOfAnUnknownProjectIsSkipped() {
     RosterReconcile.Outcome outcome =
-        reconcile.reconcile(List.of(new Roster("elsewhere", List.of(DEVELOPER)), qits(REVIEWER)));
+        reconcile.reconcile(List.of(new AgentRoster("elsewhere", List.of(DEVELOPER)), qits(REVIEWER)));
 
     assertEquals(1, outcome.applied());
     assertEquals(1, outcome.skipped());
@@ -438,7 +438,7 @@ class RosterReconcileTest {
 
   @Test
   void aBrokenRosterIsRefusedBeforeAnythingIsWritten() {
-    AgentDeclaration nameless =
+    Agent nameless =
         Agent.builder().name("Not A Name").description("x").brief("x").recoveryPrompt("x").build();
 
     assertThrows(

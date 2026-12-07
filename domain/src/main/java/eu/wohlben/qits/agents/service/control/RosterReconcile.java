@@ -1,11 +1,12 @@
 package eu.wohlben.qits.agents.service.control;
 
-import eu.wohlben.qits.agents.contract.AgentDeclaration;
-import eu.wohlben.qits.agents.contract.AgentRoster;
-import eu.wohlben.qits.agents.contract.AgentRosterDocument;
-import eu.wohlben.qits.agents.contract.AgentRosters;
-import eu.wohlben.qits.agents.contract.InvalidAgentRosterException;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
+import eu.wohlben.qits.agents.service.roster.Agent;
+import eu.wohlben.qits.agents.service.roster.AgentRoster;
+import eu.wohlben.qits.agents.service.roster.AgentRosterDocument;
+import eu.wohlben.qits.agents.service.roster.AgentRosters;
+import eu.wohlben.qits.agents.service.roster.InvalidAgentRosterException;
+import eu.wohlben.qits.agents.service.roster.RosterFiles;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -20,10 +21,11 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * <b>The rosters on this service's classpath, made rows.</b> Every project's roster jar ({@code
- * META-INF/services/eu.wohlben.qits.agents.contract.AgentRoster}) is loaded and validated at boot;
- * a broken roster throws {@link InvalidAgentRosterException} out of {@link #onStart} and the
- * process does not start, so it never deploys.
+ * <b>The roster files on this service's classpath, made rows.</b> Each project named in {@code
+ * qits.agents.roster-projects} has its file {@code agents/<project>.yml} ({@link RosterFiles}). The
+ * files are read and validated at boot. A missing or broken file throws {@link
+ * InvalidAgentRosterException} out of {@link #onStart}, so the process does not start and never
+ * deploys.
  *
  * <p>For each roster: the project's id from qits-projects by slug ({@link ProjectDirectory}; an
  * unknown slug is a WARN and the roster is skipped), then every declared agent through {@link
@@ -70,10 +72,17 @@ public class RosterReconcile {
   @ConfigProperty(name = "qits.agents.roster-reconcile-at-boot")
   boolean atBoot;
 
+  /** The projects whose roster file this service carries; each names {@code agents/<slug>.yml}. */
+  @ConfigProperty(name = "qits.agents.roster-projects")
+  List<String> rosterProjects;
+
   /** What one run did: how many rosters it applied, and whether any part has to be retried. */
   public record Outcome(int applied, int skipped, boolean complete) {}
 
-  /** Validates every roster, failing the boot on a broken one, then reconciles when switched on. */
+  /**
+   * Reads and validates every roster file, failing the boot on a missing or broken one, then
+   * reconciles when switched on.
+   */
   void onStart(@Observes StartupEvent start) {
     List<AgentRoster> rosters = declared();
     LOG.infof(
@@ -85,15 +94,16 @@ public class RosterReconcile {
   }
 
   /**
-   * Every roster on this service's classpath, validated.
+   * The roster of every project in {@code qits.agents.roster-projects}, read from this service's
+   * classpath and validated.
    *
-   * @throws InvalidAgentRosterException naming the first rule a roster breaks
+   * @throws InvalidAgentRosterException naming the file and the first rule it breaks
    */
   public List<AgentRoster> declared() {
-    return AgentRosters.load(Thread.currentThread().getContextClassLoader());
+    return RosterFiles.load(Thread.currentThread().getContextClassLoader(), rosterProjects);
   }
 
-  /** Reconciles the rosters on this service's classpath. */
+  /** Reconciles the roster files on this service's classpath. */
   public Outcome reconcile() {
     return reconcile(declared());
   }
@@ -142,7 +152,7 @@ public class RosterReconcile {
     String slug = roster.project();
     boolean complete = true;
     Set<UUID> commissioned = new HashSet<>();
-    for (AgentDeclaration declaration : roster.agents()) {
+    for (Agent declaration : roster.agents()) {
       String hash = AgentRosterDocument.hash(declaration);
       Agents.Declaration declared;
       try {
@@ -165,7 +175,7 @@ public class RosterReconcile {
       }
     }
     Set<String> names =
-        roster.agents().stream().map(AgentDeclaration::name).collect(Collectors.toSet());
+        roster.agents().stream().map(Agent::name).collect(Collectors.toSet());
     agents.retireUndeclared(projectId, names);
     for (ProjectAgent retired : agents.retiredHoldingTokens(projectId)) {
       if (credentials.revoke(retired.tokenId)) {

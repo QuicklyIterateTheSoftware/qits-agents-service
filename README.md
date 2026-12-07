@@ -1,9 +1,8 @@
 # qits-agents-service
 
 The **control plane of a project's long-running agents** (epic qits-2518). A project declares its
-agents as code — an `AgentRoster` in its own `<projectslug>-agents-roster-javalib`, against
-[qits-agents-contract](https://github.com/QuicklyIterateTheSoftware/qits-agents-contract-javalib) —
-and this service turns each declaration into a row: which generation of it should run, what the
+agents in a YAML file of this service, `domain/src/main/resources/agents/<projectslug>.yml` (see
+[The roster files](#the-roster-files)), and this service turns each declaration into a row: which generation of it should run, what the
 runtime last reported, the agent's credential, the items it holds and the turns waiting for it.
 
 It runs no agent itself: its runtime (`eu.wohlben.qits.agents.runtime`, qits-2519, below) leases a
@@ -24,7 +23,7 @@ qits-deployments logs `dev-qits-agents resolves through the private edge: resolv
 hands them, and `... gets no private-edge resolver: <why>` when it cannot.
 
 ```
- roster jars (ServiceLoader) ──▶ RosterReconcile ──▶ agent / agent_turn (RECOVERY)
+ agents/<slug>.yml (RosterFiles) ──▶ RosterReconcile ──▶ agent / agent_turn (RECOVERY)
                                    │  slug → id: qits-projects GET /projects/api/projects
                                    │  credential: qits-idp POST/PUT/DELETE /idp/api/tokens
                                    ▼
@@ -32,12 +31,85 @@ hands them, and `... gets no private-edge resolver: <why>` when it cannot.
  runtime (qits-2519) ──launch / report / turns──▶ /agents/api/projects/{project}/agents/{name}/…
 ```
 
+## The roster files
+
+A project's agents live in `domain/src/main/resources/agents/<projectslug>.yml`, one file per
+project. The file name is the project's slug. The files are part of this service, so a change to
+one is released, reviewed and deployed with it. The code that reads them is in the `domain`
+module, package `eu.wohlben.qits.agents.service.roster`.
+
+```yaml
+agents:
+  - name: developer             # required; [a-z][a-z0-9-]{0,31}, unique in the file
+    description: One line.      # required; 1..200 characters, no line break
+    brief: |-                   # required, not blank; appended to the harness system prompt
+      Standing instructions.
+    recoveryPrompt: |-          # required, not blank; the turn a restarted agent gets
+      You were restarted.
+    model: opus                 # optional, not blank; absent leaves it to the platform
+    effort: high                # optional, not blank; absent leaves it to the platform
+    disabledPlugins:            # optional; <plugin>@<marketplace>, no repeats
+      - jdtls-lsp@claude-plugins-official
+```
+
+Use `|-` for the long texts: it keeps the line breaks and drops the final newline.
+
+The reader is strict (`roster/RosterFiles`). An unknown key, at the top or in an agent, fails, so
+a typo such as `disabledPlugin` cannot pass. So does a repeated key, a value that is not a string
+(`model: 5`, `effort: true`: quote it), a missing `agents` list, or a file that breaks a rule above.
+The error is an `InvalidAgentRosterException` that names the file and the field.
+
+A native image cannot list a classpath directory, so the service reads only the projects named in
+`qits.agents.roster-projects` (`service/src/main/resources/application.properties`, comma
+separated). A named file that is missing fails the boot. `RosterFilesListedTest` fails the build
+when a file on disk is not named there. `quarkus.native.resources.includes` carries `agents/*.yml`
+into the native image.
+
+**To add an agent**, add an entry to its project's file. **To add a project**, add
+`agents/<slug>.yml` and add the slug to `qits.agents.roster-projects`; the project must exist in
+qits-projects, or its roster is skipped with a WARN. **To change an agent**, edit its entry.
+
+**Changing an agent restarts it.** The service compares each entry's hash with the hash stored on
+its row. Any change to any field moves the hash, so the next deploy starts a new generation and
+sends the agent its `recoveryPrompt`. Reordering `disabledPlugins` does not, and neither do
+comments or YAML formatting that leaves every value the same. The qits roster pins its render in
+`domain/src/test/resources/qits-roster.json` and the developer's hash in `QitsRosterTest`: update
+both in the commit that changes the entry.
+
+### The canonical JSON and the hash
+
+The hash of an agent is the lowercase hex SHA-256 of the UTF-8 bytes of the agent's canonical JSON
+object (`roster/AgentRosterDocument`). The object is written as follows, so another language can
+produce the same bytes:
+
+- No whitespace between tokens. No trailing newline.
+- Keys in this order (sorted by code point): `brief`, `description`, `disabledPlugins`, `effort`,
+  `model`, `name`, `recoveryPrompt`.
+- `brief`, `description`, `name` and `recoveryPrompt` are always written, as strings.
+- `effort` and `model` are left out when absent. They are never written as `null`.
+- `disabledPlugins` is left out when absent or empty. Otherwise it is an array of strings sorted
+  by code point (Java `String.compareTo`, which for these ASCII ids is byte order).
+- Strings are escaped minimally: `"` as `\"`, `\` as `\\`, newline as `\n`, carriage return as
+  `\r`, tab as `\t`, any other character below U+0020 as `\u00xx` with lowercase hex. Every other
+  character, `/` and non-ASCII included, is written as itself.
+
+For example, an agent with only the required fields:
+
+```
+{"brief":"Code.","description":"Writes code","name":"developer","recoveryPrompt":"Resume coding."}
+```
+
+The whole roster renders as `{"agents":[<agent>,...],"project":"<slug>","version":1}`, with the
+agents sorted by name. Only the per-agent hash decides a restart; the roster render is what the
+golden file pins.
+
 ## The roster reconcile
 
-`control/RosterReconcile` loads every roster on the classpath (`AgentRosters.load`) at boot. A roster
-that breaks a rule of the contract throws `InvalidAgentRosterException` and **the process does not
-start**, so a broken roster never deploys. The qits project's own roster rides this service as a
-compile dependency (`qits-agents-roster`): a roster release is a release of this service.
+`control/RosterReconcile` reads and validates every roster file at boot (`RosterFiles.load`) and
+logs `agent rosters on the classpath: [qits]`. A missing file, or one that breaks a rule, throws
+`InvalidAgentRosterException` and **the process does not start**, so a broken roster never
+deploys. `reconcile/RosterReadiness` (check `agent-rosters`, data `projects=qits`) is DOWN when no
+roster is read.
 
 With `qits.agents.roster-reconcile-at-boot=true` (off in `%test`, where the suites drive it), each
 roster is then applied:
@@ -45,7 +117,7 @@ roster is then applied:
 1. The project's id from qits-projects by slug (`GET /projects/api/projects`, with the `qits`
    client's bearer). An unknown slug is a WARN and the roster is skipped; an unreachable
    qits-projects changes nothing.
-2. Each declared agent, by `hash = AgentRosterDocument.hash(declaration)`:
+2. Each declared agent, by `hash = AgentRosterDocument.hash(agent)` (see above):
    - **no row**: insert at generation 1, RUNNING, reported UNKNOWN; no turn (a first start has no
      recovery);
    - **equal hash**: nothing is written, not even `updated_at`;

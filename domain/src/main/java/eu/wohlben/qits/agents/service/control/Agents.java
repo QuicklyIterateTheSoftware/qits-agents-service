@@ -1,6 +1,5 @@
 package eu.wohlben.qits.agents.service.control;
 
-import eu.wohlben.qits.agents.contract.AgentDeclaration;
 import eu.wohlben.qits.agents.service.entity.AgentClaim;
 import eu.wohlben.qits.agents.service.entity.AgentTurn;
 import eu.wohlben.qits.agents.service.entity.DesiredState;
@@ -8,6 +7,7 @@ import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.entity.ReportedState;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
+import eu.wohlben.qits.agents.service.roster.Agent;
 import eu.wohlben.qits.eventstream.QitsEventBus;
 import eu.wohlben.qits.id.Ids;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -300,7 +300,7 @@ public class Agents {
    */
   @Transactional
   public Declaration declare(
-      UUID projectId, String projectSlug, AgentDeclaration declaration, String hash) {
+      UUID projectId, String projectSlug, Agent declaration, String hash) {
     ProjectAgent agent =
         ProjectAgent.<ProjectAgent>find("projectId = ?1 and name = ?2", projectId, declaration.name())
             .firstResult();
@@ -451,7 +451,7 @@ public class Agents {
   private static void copy(
       ProjectAgent agent,
       String projectSlug,
-      AgentDeclaration declaration,
+      Agent declaration,
       String hash,
       Instant now) {
     agent.projectSlug = projectSlug;

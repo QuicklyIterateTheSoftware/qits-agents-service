@@ -6,15 +6,16 @@
 
     <!-- qits-agents — the control plane of a project's long-running agents (epic qits-2518).
 
-         It turns each project's agent roster (qits-agents-contract, loaded by ServiceLoader from the
-         roster jars on its classpath) into rows, moves an agent's generation exactly when its
+         It turns each project's agent roster (a YAML file of this service,
+         domain/src/main/resources/agents/<project>.yml) into rows, moves an agent's generation exactly when its
          declaration's hash changes, commissions each agent's credential at qits-idp, and keeps the
          agent's claims and turn inbox. The runtime that leases and runs the agents reads it over
          the doors under /agents/api. See README.md for the design.
 
          Two modules, as qits-network-access has:
 
-           domain   the entities, the Flyway lineage, the roster reconcile, the agent reads and the
+           domain   the entities, the Flyway lineage, the roster files and their rules, the roster
+                    reconcile, the agent reads and the
                     event this service publishes. It owns the datasource and the persistence unit.
            service  the deployable: the REST surface under /agents/api, and the qits-projects and
                     qits-idp clients the reconcile calls through domain interfaces.
@@ -25,7 +26,7 @@
          one. -->
     <groupId>eu.wohlben.qits</groupId>
     <artifactId>qits-agents</artifactId>
-    <version>2026.1207.152427</version>
+    <version>2026.1207.193848</version>
     <packaging>pom</packaging>
     <name>qits-agents</name>
 
@@ -46,11 +47,6 @@
         <surefire-plugin.version>3.5.4</surefire-plugin.version>
         <failsafe-plugin.version>${surefire-plugin.version}</failsafe-plugin.version>
         <jandex-plugin.version>3.4.0</jandex-plugin.version>
-        <!-- The agent contract (AgentRosters, AgentRosterDocument) and the qits project's own roster,
-             which the reconcile loads by ServiceLoader. The roster is a compile-scope dependency: a
-             roster release is a release of this service (the restart of an agent rides it). -->
-        <qits.agents-contract.version>2026.1201.120515</qits.agents-contract.version>
-        <qits.agents-roster.version>2026.1206.215224</qits.agents-roster.version>
         <!-- The datasource resilience pair (PatientPgDriver/DbRetry, and the rule that checks the
              block). They move together: the rule names the driver as a string. -->
         <qits.db-core.version>2026.1107.191249</qits.db-core.version>
@@ -88,7 +84,7 @@
              runtime/AgentSpecs puts in every AGENT lease. ONE PROPERTY REFERENCE, so qits-
              maintenance's bump train can move it; pinned here by hand once (a first adoption gets no
              bump), the train's afterwards. -->
-        <qits.agents-daemon-protocol.version>2026.1207.101132</qits.agents-daemon-protocol.version>
+        <qits.agents-daemon-protocol.version>2026.1207.162429</qits.agents-daemon-protocol.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <!-- Real PostgreSQL binaries as a maven dependency, spawned by the suite: a clone tests
              green with NO DOCKER, so no Testcontainers and no dev services. -->
@@ -134,16 +130,6 @@
                 <groupId>au.com.dius.pact.consumer</groupId>
                 <artifactId>junit5</artifactId>
                 <version>${pact.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>qits-agents-contract</artifactId>
-                <version>${qits.agents-contract.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>qits-agents-roster</artifactId>
-                <version>${qits.agents-roster.version}</version>
             </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>

@@ -16,7 +16,9 @@ qits-maintenance's bumps — never by hand.
 
 ## Layout
 
-- `domain/` — entities (`entity`), the agent reads and writes, the roster reconcile and the
+- `domain/` — entities (`entity`), the roster files `agents/<slug>.yml` and the code that reads,
+  validates and hashes them (`roster`, see README.md), the agent reads and writes, the roster
+  reconcile and the
   claims and turns from qits-projects' events (`control`: `Assignments`, `CommentNotices`,
   `BlockNotices` (qits-3085: a block or unblock of an item an agent filed or its held work needs), and
   `ClaimClosures`, which closes a claim with its item and gives it back on a reopen, qits-2718), the
@@ -137,10 +139,13 @@ The java-service release recipe requires that directory and publishes it as `@us
 
 Three things broke only once deployed (qits-2518), each green in `./mvnw verify`. Keep the guards:
 
-- **The roster in the native image.** Quarkus switches GraalVM's service-loader feature off, so
-  `AgentRosters.load` found nothing in 2026.1123.194720. `quarkus.native.auto-service-loader-registration=true`
-  fixes it; `RosterReadiness` (`agent-rosters`) is DOWN when no roster loads, and `AgentRuntimeIT`
-  asserts it against the packaged artifact.
+- **The roster in the native image.** 2026.1123.194720 shipped with no roster at all ("agent
+  rosters on the classpath: []"). The rosters are now YAML files, `agents/<slug>.yml`. A native
+  image carries only the resources it is told to, and it cannot list a directory: the files ride
+  `quarkus.native.resources.includes=agents/*.yml`, and the service reads the slugs named in
+  `qits.agents.roster-projects`. A named file that is missing fails the boot. `RosterReadiness`
+  (`agent-rosters`) is DOWN when no roster loads, and `AgentRuntimeIT` asserts it against the
+  packaged artifact.
 - **`exposure: private`.** qits-projects is private (qits-1980); a public deployment timed out on
   `projects.qits.<domain>` → 100.96.0.1. Never move this service back to public while it calls a
   private peer.
