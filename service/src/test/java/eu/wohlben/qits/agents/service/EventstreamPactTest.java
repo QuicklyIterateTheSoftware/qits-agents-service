@@ -16,6 +16,7 @@ import eu.wohlben.qits.agents.service.bus.EvalTransitionsListener;
 import eu.wohlben.qits.agents.service.bus.EvalUsageListener;
 import eu.wohlben.qits.agents.service.bus.EvalWaitsListener;
 import eu.wohlben.qits.agents.service.bus.NeedListener;
+import eu.wohlben.qits.agents.service.bus.ThreadCommentListener;
 import eu.wohlben.qits.agents.service.bus.WaitClosedListener;
 import eu.wohlben.qits.eventstream.contracts.EventstreamPact;
 import java.nio.file.Path;
@@ -44,6 +45,7 @@ class EventstreamPactTest {
               new ClaimClosureListener(),
               new BlockListener(),
               new NeedListener(),
+              new ThreadCommentListener(),
               new EvalTransitionsListener(),
               new EvalAssignmentsListener(),
               new EvalBlocksListener(),

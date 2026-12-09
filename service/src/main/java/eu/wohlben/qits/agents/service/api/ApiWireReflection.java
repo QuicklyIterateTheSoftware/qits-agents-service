@@ -10,6 +10,7 @@ import eu.wohlben.qits.agents.service.events.BuildStatusChanged;
 import eu.wohlben.qits.agents.service.events.EntityAssigned;
 import eu.wohlben.qits.agents.service.events.EntityBlockChanged;
 import eu.wohlben.qits.agents.service.events.EntityCommented;
+import eu.wohlben.qits.agents.service.events.ReleaseRequestThreadCommented;
 import eu.wohlben.qits.agents.service.events.EntityTransitioned;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
 import eu.wohlben.qits.agents.service.events.ProjectAgentWaitClosed;
@@ -58,6 +59,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       // QitsEvents, so the library's own registration does not reach them.
       EntityAssigned.class,
       EntityCommented.class,
+      ReleaseRequestThreadCommented.class,
+      ReleaseRequestThreadCommented.Anchor.class,
+      ReleaseRequestThreadCommented.Recipient.class,
+      ReleaseRequestThreadCommented.AnchorBranch.class,
       ProjectAgentWaitClosed.class,
       // The evaluation ledger's consumptions (bus/Eval*Listener, qits-2521).
       EntityTransitioned.class,

@@ -15,6 +15,7 @@ import eu.wohlben.qits.agents.service.events.EntityBlockChanged;
 import eu.wohlben.qits.agents.service.events.EntityTransitioned;
 import eu.wohlben.qits.agents.service.events.ReleaseRequestStateChanged;
 import eu.wohlben.qits.agents.service.events.EntityCommented;
+import eu.wohlben.qits.agents.service.events.ReleaseRequestThreadCommented;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
 import eu.wohlben.qits.agents.service.events.ProjectAgentWaitClosed;
 import eu.wohlben.qits.agents.service.idp.IdpTokensApi;
@@ -70,6 +71,9 @@ class ApiWireReflectionTest {
     assertTrue(registered.contains(EntityAssigned.class), "the consumed EntityAssigned is registered");
     assertTrue(
         registered.contains(EntityCommented.class), "the consumed EntityCommented is registered");
+    assertTrue(
+        registered.contains(ReleaseRequestThreadCommented.class),
+        "the consumed ReleaseRequestThreadCommented is registered");
     assertTrue(
         registered.contains(ProjectAgentWaitClosed.class),
         "the consumed ProjectAgentWaitClosed is registered");
