@@ -41,7 +41,7 @@ class QitsRosterTest {
   @Test
   void developerHashIsTheLiveOne() {
     assertEquals(
-        "0ff9f27d15674e42813e8afad139c375186d0b7aa745c787812e2de2647d681e",
+        "51fd5bdb4cff9b32ffd8aa959a7161fa5b88423ffb434d4474b9eea87cd4d0ef",
         AgentRosterDocument.hash(qits(), "developer"));
   }
 }
