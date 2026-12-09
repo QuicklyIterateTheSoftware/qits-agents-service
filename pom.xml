@@ -54,18 +54,18 @@
         <qits.id-core.version>2026.1130.221817</qits.id-core.version>
         <qits.arch-rules.version>2026.1130.202517</qits.arch-rules.version>
         <!-- Machine identity: the rollout gate every sibling shares. -->
-        <qits.auth-core.version>2026.1209.80039</qits.auth-core.version>
+        <qits.auth-core.version>2026.1209.170101</qits.auth-core.version>
         <!-- Caller stamping on inbound and outbound HTTP. -->
-        <qits.http-core.version>2026.1209.80039</qits.http-core.version>
+        <qits.http-core.version>2026.1209.170101</qits.http-core.version>
         <!-- OTLP export to qits-observability through the edge, with the `qits` client's bearer. -->
         <qits.telemetry-core.version>2026.1106.507</qits.telemetry-core.version>
         <!-- The platform CA's anchor bundle (qits-2636): TrustAnchors.envEntry() gives the PEM for
              QITS_TRUST_ANCHORS on an agent's container, polled with the `qits` client's bearer like
              qits-telemetry-core. First adoption (qits-2632): no maintenance bump adds it. -->
-        <qits.trust-core.version>2026.1209.80039</qits.trust-core.version>
+        <qits.trust-core.version>2026.1209.170101</qits.trust-core.version>
         <!-- The event bus client: ProjectAgentChanged is published through it. qits-eventstream-
              contracts, its pact kit, always rides the same version. -->
-        <qits.eventstream.version>2026.1209.91208</qits.eventstream.version>
+        <qits.eventstream.version>2026.1209.172256</qits.eventstream.version>
         <!-- The user-story framework and the recording service mocks (test scope): the userflow
              catalogue (stories/**IT) boots the PACKAGED service against idp.MockIdp and emits its
              documentation under service/target/userstories/, which the java-service release recipe
@@ -75,16 +75,16 @@
         <!-- The consumer pacts against qits-idp-service and qits-projects-service (test scope): the
              shared golden-master reader and what each provider answers in each provider state. -->
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
-        <qits.idp-golden-masters.version>2026.1208.153828</qits.idp-golden-masters.version>
+        <qits.idp-golden-masters.version>2026.1209.123506</qits.idp-golden-masters.version>
         <qits.projects-golden-masters.version>2026.1208.165518</qits.projects-golden-masters.version>
         <!-- qits-system's lease doors, as the AGENT tenant asks them (runtime/SystemLeasesClient,
              qits-2519): the states `a queued agent lease` and `a running agent lease`. -->
-        <qits.system-golden-masters.version>2026.1209.91120</qits.system-golden-masters.version>
+        <qits.system-golden-masters.version>2026.1209.141027</qits.system-golden-masters.version>
         <!-- The agent image pin (qits-2519): AgentImage.VERSION is the `qits/agent` tag that
              runtime/AgentSpecs puts in every AGENT lease. ONE PROPERTY REFERENCE, so qits-
              maintenance's bump train can move it; pinned here by hand once (a first adoption gets no
              bump), the train's afterwards. -->
-        <qits.agents-daemon-protocol.version>2026.1209.60541</qits.agents-daemon-protocol.version>
+        <qits.agents-daemon-protocol.version>2026.1209.125449</qits.agents-daemon-protocol.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <!-- Real PostgreSQL binaries as a maven dependency, spawned by the suite: a clone tests
              green with NO DOCKER, so no Testcontainers and no dev services. -->
@@ -96,11 +96,11 @@
         <!-- qits-ingress-core (qits-3260): TLS on 443 from the deployer's certificate, and the gate
              that takes over the private edge's credential checks. Off until the deployer hands
              over the certificate (tls: wildcard), decided at run time. -->
-        <qits.ingress-core.version>2026.1207.153532</qits.ingress-core.version>
+        <qits.ingress-core.version>2026.1209.170101</qits.ingress-core.version>
         <!-- qits-certificates-client (qits-3258): the public certificate held in memory, fetched
              from qits-certificates and served per handshake, so a new one needs no restart. Test
              scope: qits-certificates' golden masters, which its consumer pact is built from. -->
-        <qits.certificates-client.version>2026.1209.93027</qits.certificates-client.version>
+        <qits.certificates-client.version>2026.1209.172956</qits.certificates-client.version>
         <qits.certificates-golden-masters.version>2026.1207.165839</qits.certificates-golden-masters.version>
     </properties>
 
