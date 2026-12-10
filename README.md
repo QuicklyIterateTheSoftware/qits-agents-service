@@ -13,14 +13,12 @@ design pages are on the epic's dossier (`design-and-boundaries`,
 
 The application is `qits-agents`, image `qits/qits-agents`, served at
 `https://agents.qits.<domain>/agents`: the API under `/agents/api`, health and the API document
-under `/agents/q`. The deployment is `exposure: private`, served by qits-edge-private, because it
-calls qits-projects, which is private (qits-1980). Every door takes a bearer.
+under `/agents/q`. The deployment is `exposure: private`, because it calls qits-projects, which is
+private (qits-1980). The service serves its own host, with its own TLS and its own credential check.
+Every door takes a bearer.
 It reaches qits-projects only through the `--dns` qits-deployments hands a private service
-(the private edge's VIP, then an upstream): a task created without one resolves
-`projects.qits.<domain>` to the public tunnel address 100.96.0.1 (qits-2273), unreachable from
-qits-private, and every call times out (qits-2586).
-qits-deployments logs `dev-qits-agents resolves through the private edge: resolvers [...]` when it
-hands them, and `... gets no private-edge resolver: <why>` when it cannot.
+(qits-dns's VIP): a task created without one resolves `projects.qits.<domain>` to the public tunnel
+address 100.96.0.1 (qits-2273), unreachable from qits-private, and every call times out (qits-2586).
 
 ```
  agents/<slug>.yml (RosterFiles) ──▶ RosterReconcile ──▶ agent / agent_turn (RECOVERY)
@@ -369,14 +367,13 @@ form. `projectSlug` repeats the slug.
 
 ## Direct ingress (qits-3260)
 
-`agents.qits.<domain>` is served by the private edge today. With `qits-ingress-core` the service
-takes its callers itself, so the edge can leave. Two switches, one release each:
+The service serves `agents.qits.<domain>` itself, with `qits-ingress-core`. No edge sits in front of
+it. `deployments.yml` sets two keys:
 
 | `deployments.yml` | What happens |
 | --- | --- |
-| no `tls` key | Plain HTTP on 8080 behind the edge, no gate. |
-| `tls: wildcard` (now) | The deployer hands over the platform certificate. At run time the library turns on TLS on 443 (`certificate_reload: restart`), the gate on 8080 and 443, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. The edge still owns the name and proxies to 8080 with a bearer, which the gate accepts. |
-| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside it. |
+| `tls: wildcard` | The deployer hands over the platform certificate from qits-certificates. At run time the library turns on TLS on 443, the gate on 8080 and 443, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. |
+| `ingress: direct` | qits-dns points the name at the service. This is the only mode. |
 
 **The gate** accepts a `qits-platform` JWT, a `qits_tok_` (as a bearer or a Basic password,
 introspected at idp with this service's own idp client), `Basic oauth2:<JWT>` and a Basic client id
@@ -386,7 +383,7 @@ before. Without a credential only `/agents/q/health/*` answers, and the paths be
 caller holds a `qits:system` JWT.
 
 **No anonymous path; session paths for swagger-ui.** `/agents/q/swagger-ui` and `/agents/q/openapi`
-open with the `qits-session` cookie alone, as the edge let them. The API needs a bearer.
+open with the `qits-session` cookie alone. The API needs a bearer.
 
 **What the native image resolves.** A native image reads `application.properties` (and
 `META-INF/microprofile-config.properties`) at ordinal 0; the JVM build at 250. A line there for one
