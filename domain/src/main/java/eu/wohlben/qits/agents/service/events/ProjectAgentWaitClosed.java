@@ -25,6 +25,9 @@ import java.util.UUID;
  * @param eventName the event the wait selected; absent for a timer
  * @param matchedEventId the event that matched; absent unless an event did (a lookup names none)
  * @param reason the platform's one line on why it broke; absent unless BROKEN
+ * @param outcome the subject's state when an outcome-only (preset) wait matched, e.g. {@code
+ *     REJECTED} for a release request or {@code LIVE} for a branch (qits-3651); absent otherwise,
+ *     and on every event published before it existed
  */
 @RegisterForReflection
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -40,7 +43,8 @@ public record ProjectAgentWaitClosed(
     String eventName,
     String matchedEventId,
     String reason,
-    Instant occurredAt) {
+    Instant occurredAt,
+    String outcome) {
 
   /** An event matched the wait's selection, or a lookup found its subject in a target state. */
   public static final String MATCHED = "MATCHED";

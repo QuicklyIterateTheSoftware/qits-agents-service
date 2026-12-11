@@ -82,18 +82,27 @@ public class WaitNotices {
   }
 
   private static String matched(ProjectAgentWaitClosed event) {
-    if (event.matchedEventId() != null) {
-      return "(wait \""
-          + event.label()
-          + "\" for "
-          + event.workQualifiedId()
-          + " matched "
-          + event.eventName()
-          + " "
-          + event.matchedEventId()
-          + ")";
+    String what =
+        event.matchedEventId() != null
+            ? " matched " + event.eventName() + " " + event.matchedEventId()
+            : " matched on lookup";
+    return "(wait \"" + event.label() + "\" for " + event.workQualifiedId() + what + outcome(event);
+  }
+
+  /**
+   * How a matched notice ends (qits-3651): {@code ")"} with no outcome, as every older event reads;
+   * {@code ": REJECTED)"} for a bare state; and a sentence the platform already wrote ({@code
+   * Outcome: … .}) after the parenthesis, as it is, on the same line.
+   */
+  private static String outcome(ProjectAgentWaitClosed event) {
+    String outcome = event.outcome() == null ? "" : event.outcome().strip();
+    if (outcome.isEmpty()) {
+      return ")";
     }
-    return "(wait \"" + event.label() + "\" for " + event.workQualifiedId() + " matched on lookup)";
+    if (outcome.startsWith("Outcome:")) {
+      return ") " + outcome;
+    }
+    return ": " + outcome + ")";
   }
 
   private static String timedOut(ProjectAgentWaitClosed event) {

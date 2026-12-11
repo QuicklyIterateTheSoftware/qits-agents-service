@@ -58,7 +58,15 @@ class WaitNoticesTest {
         eventName,
         matchedEventId,
         reason,
-        AT);
+        AT,
+        null);
+  }
+
+  static ProjectAgentWaitClosed withOutcome(ProjectAgentWaitClosed e, String outcome) {
+    return new ProjectAgentWaitClosed(
+        e.eventId(), e.waitId(), e.projectId(), e.agentSubject(), e.workId(), e.workQualifiedId(),
+        e.label(), e.state(), e.eventName(), e.matchedEventId(), e.reason(), e.occurredAt(),
+        outcome);
   }
 
   static ProjectAgentWaitClosed event(
@@ -88,6 +96,63 @@ class WaitNoticesTest {
         "(wait \"ci green\" for qits-2518 matched BuildStatusChanged"
             + " 0f3c2a4e-5b6c-47d8-8e9f-a0b1c2d3e4f5)",
         turns.get(0).text);
+  }
+
+  @Test
+  void matchedWithAnOutcomeNamesItInTheNotice() {
+    notices.waitClosed(
+        withOutcome(
+            event(
+                UUID.randomUUID(),
+                ProjectAgentWaitClosed.MATCHED,
+                "BranchDeliveryChanged",
+                "0f3c2a4e-5b6c-47d8-8e9f-a0b1c2d3e4f5",
+                null),
+            "REJECTED"));
+
+    assertEquals(
+        "(wait \"ci green\" for qits-2518 matched BranchDeliveryChanged"
+            + " 0f3c2a4e-5b6c-47d8-8e9f-a0b1c2d3e4f5: REJECTED)",
+        turns().get(0).text);
+  }
+
+  @Test
+  void matchedOnLookupWithAnOutcomeNamesIt() {
+    notices.waitClosed(
+        withOutcome(
+            event(UUID.randomUUID(), ProjectAgentWaitClosed.MATCHED, null, null, null), "LIVE"));
+
+    assertEquals("(wait \"ci green\" for qits-2518 matched on lookup: LIVE)", turns().get(0).text);
+  }
+
+  @Test
+  void anOutcomeSentenceIsRenderedAsItIsOnTheSameLine() {
+    String sentence =
+        "Outcome: release request qits-ci-service-rr-12 is REJECTED: its fold's build is red.";
+    notices.waitClosed(
+        withOutcome(
+            event(
+                UUID.randomUUID(),
+                ProjectAgentWaitClosed.MATCHED,
+                "ReleaseRequestChanged",
+                "0f3c2a4e-5b6c-47d8-8e9f-a0b1c2d3e4f5",
+                null),
+            sentence));
+
+    assertEquals(
+        "(wait \"ci green\" for qits-2518 matched ReleaseRequestChanged"
+            + " 0f3c2a4e-5b6c-47d8-8e9f-a0b1c2d3e4f5) "
+            + sentence,
+        turns().get(0).text);
+  }
+
+  @Test
+  void aBlankOutcomeReadsAsBefore() {
+    notices.waitClosed(
+        withOutcome(
+            event(UUID.randomUUID(), ProjectAgentWaitClosed.MATCHED, null, null, null), " "));
+
+    assertEquals("(wait \"ci green\" for qits-2518 matched on lookup)", turns().get(0).text);
   }
 
   @Test
