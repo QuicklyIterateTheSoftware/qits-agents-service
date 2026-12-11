@@ -14,6 +14,7 @@ import eu.wohlben.qits.agents.service.events.ReleaseRequestThreadCommented;
 import eu.wohlben.qits.agents.service.events.EntityTransitioned;
 import eu.wohlben.qits.agents.service.events.ProjectAgentChanged;
 import eu.wohlben.qits.agents.service.events.ProjectAgentWaitClosed;
+import eu.wohlben.qits.agents.service.events.ProjectAgentWaitNotice;
 import eu.wohlben.qits.agents.service.events.ReleaseRequestStateChanged;
 import eu.wohlben.qits.agents.service.idp.IdpTokensApi;
 import eu.wohlben.qits.agents.service.projects.ProjectsApi;
@@ -64,6 +65,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       ReleaseRequestThreadCommented.Recipient.class,
       ReleaseRequestThreadCommented.AnchorBranch.class,
       ProjectAgentWaitClosed.class,
+      ProjectAgentWaitNotice.class,
       // The evaluation ledger's consumptions (bus/Eval*Listener, qits-2521).
       EntityTransitioned.class,
       EntityTransitioned.Entity.class,

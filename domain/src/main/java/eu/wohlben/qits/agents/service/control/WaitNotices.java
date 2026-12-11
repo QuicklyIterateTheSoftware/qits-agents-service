@@ -4,6 +4,7 @@ import eu.wohlben.qits.agents.service.entity.DesiredState;
 import eu.wohlben.qits.agents.service.entity.ProjectAgent;
 import eu.wohlben.qits.agents.service.entity.TurnKind;
 import eu.wohlben.qits.agents.service.events.ProjectAgentWaitClosed;
+import eu.wohlben.qits.agents.service.events.ProjectAgentWaitNotice;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -16,6 +17,11 @@ import org.jboss.logging.Logger;
  * agent whose {@code tokenSubject} equals the event's {@code agentSubject} is found; none of
  * them, or one that is RETIRED, hears nothing (logged at DEBUG). Every other agent gets exactly
  * one WAIT turn, in the text {@link #text} renders.
+ *
+ * <p>{@code ProjectAgentWaitNotice} (qits-3651) is news on a wait that stays OPEN: another branch
+ * joined the release request it waits on. It reaches the same agent by the same rules, as one WAIT
+ * turn in the text {@link #noticeText} renders; qits-workspaces announces each wait and joined
+ * branch once.
  *
  * <p>A redelivered event queues nothing twice ({@code agent_turn_source_uq}, checked by {@link
  * Assignments.Turns#queue} with a read first rather than left to the unique index).
@@ -59,6 +65,56 @@ public class WaitNotices {
       return;
     }
     Assignments.Turns.queue(agent, TurnKind.WAIT, text, event.eventId());
+  }
+
+  /** Applies one notice on a wait that stays open (qits-3651). */
+  // Its own transaction, for the reason waitClosed gives.
+  @Transactional(Transactional.TxType.REQUIRES_NEW)
+  public void waitNoticed(ProjectAgentWaitNotice event) {
+    String text = noticeText(event);
+    if (text == null) {
+      LOG.warnf(
+          "ProjectAgentWaitNotice %s carries an unknown kind %s, settled unhandled",
+          event.eventId(), event.kind());
+      return;
+    }
+    ProjectAgent agent = agents.bySubject(event.agentSubject()).orElse(null);
+    if (agent == null) {
+      LOG.debugf(
+          "ProjectAgentWaitNotice %s names no agent (%s); nobody to tell",
+          event.eventId(), event.agentSubject());
+      return;
+    }
+    if (agent.desiredState == DesiredState.RETIRED) {
+      LOG.debugf(
+          "ProjectAgentWaitNotice %s is for retired agent %s/%s; nothing to tell",
+          event.eventId(), agent.projectSlug, agent.name);
+      return;
+    }
+    Assignments.Turns.queue(agent, TurnKind.WAIT, text, event.eventId());
+  }
+
+  /**
+   * A notice's text, by {@link ProjectAgentWaitNotice#kind()}: {@code (wait "<label>" for <item>:
+   * <branch> joined <request>)}; null for a kind this reads none of.
+   */
+  static String noticeText(ProjectAgentWaitNotice event) {
+    if (!ProjectAgentWaitNotice.JOINED.equals(event.kind())) {
+      return null;
+    }
+    String request =
+        event.releaseRequestQualifiedId() != null && !event.releaseRequestQualifiedId().isBlank()
+            ? event.releaseRequestQualifiedId()
+            : event.releaseRequestId();
+    return "(wait \""
+        + event.label()
+        + "\" for "
+        + event.workQualifiedId()
+        + ": "
+        + event.branch()
+        + " joined "
+        + request
+        + ")";
   }
 
   /** The turn's text, by {@link ProjectAgentWaitClosed#state()}; null for a state this reads none of. */
