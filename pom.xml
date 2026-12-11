@@ -84,7 +84,7 @@
              runtime/AgentSpecs puts in every AGENT lease. ONE PROPERTY REFERENCE, so qits-
              maintenance's bump train can move it; pinned here by hand once (a first adoption gets no
              bump), the train's afterwards. -->
-        <qits.agents-daemon-protocol.version>2026.1210.203208</qits.agents-daemon-protocol.version>
+        <qits.agents-daemon-protocol.version>2026.1211.101506</qits.agents-daemon-protocol.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <!-- Real PostgreSQL binaries as a maven dependency, spawned by the suite: a clone tests
              green with NO DOCKER, so no Testcontainers and no dev services. -->
@@ -101,7 +101,7 @@
              from qits-certificates and served per handshake, so a new one needs no restart. Test
              scope: qits-certificates' golden masters, which its consumer pact is built from. -->
         <qits.certificates-client.version>2026.1210.90327</qits.certificates-client.version>
-        <qits.certificates-golden-masters.version>2026.1210.35900</qits.certificates-golden-masters.version>
+        <qits.certificates-golden-masters.version>2026.1211.95247</qits.certificates-golden-masters.version>
     </properties>
 
     <dependencyManagement>
